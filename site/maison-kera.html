@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maison Kéra · Notre histoire et notre vision · Kera Editions</title>
+<link rel="stylesheet" href="kera.css">
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script src="moteur.js"></script>
+<script src="kera.js"></script>
+</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu</a>
+<header data-page="maison"></header>
+
+<main id="contenu">
+  <section class="texte" style="padding-bottom:40px">
+    <p class="surtitre">Maison Kéra</p>
+    <h1 style="font-weight:500;font-size:clamp(32px,3.6vw,50px);margin:12px 0 26px">Nés de la céramique, tournés vers l'espace</h1>
+    <p>Kera est née d'une conviction : la céramique, matière millénaire, n'a pas fini de surprendre. Près de Limoges, terre de
+      porcelaine, nous avons réuni deux savoir-faire que tout semblait séparer, le geste du céramiste et la fabrication
+      additive.</p>
+    <p>Nous avons commencé par éditer des pièces pour des artistes et des designers. Nous allons aujourd'hui plus loin : nous
+      concevons avec eux, et avec ceux qui les font vivre, des <strong>lieux entiers</strong>.</p>
+  </section>
+
+  <canvas class="image-pleine" id="image" role="img" aria-label="Gros plan sur une pièce en céramique imprimée, ses couches visibles"></canvas>
+
+  <section class="texte">
+    <h2>Notre vision</h2>
+    <p>Un lieu ne se résume pas à ses murs : il se ressent. Nous croyons que la matière peut porter l'identité d'un hôtel, la
+      chaleur d'un restaurant, le calme d'une maison. Notre rôle n'est plus seulement d'imprimer une pièce, mais de
+      <strong>co-créer l'espace</strong> qui l'accueille : comprendre le lieu, proposer, prototyper, fabriquer et installer.</p>
+    <p>Nous tenons toute la chaîne, du dessin à la pose : choix des terres, recettes de pâtes, retrait, séchage, cuisson à haute
+      température, finitions à la main. Connaître la matière, c'est savoir jusqu'où l'emmener.</p>
+  </section>
+
+  <section class="texte" style="padding-top:0">
+    <h2>Nos engagements</h2>
+    <div class="colonnes">
+      <div><h3>Durable</h3><p>Une matière faite pour traverser les générations. Rien n'est produit en trop : l'argile non utilisée est réemployée.</p></div>
+      <div><h3>Local</h3><p>Conçu et fabriqué en France, près de Limoges, au cœur d'un savoir-faire céramique d'exception.</p></div>
+      <div><h3>Engagé jusqu'au bout</h3><p>Un même interlocuteur de la première esquisse à la pose, attentif aux délais, aux normes et aux détails.</p></div>
+    </div>
+  </section>
+
+  <section class="texte" style="padding-top:0">
+    <h2>Nos valeurs</h2>
+    <div class="colonnes">
+      <div><p class="numero">01</p><h3>Audace</h3><p>Chaque projet part d'une question : et si la matière pouvait faire ça ?</p></div>
+      <div><p class="numero">02</p><h3>Collaboration</h3><p>Nous créons avec vous, pas à votre place. Architectes et designers restent les auteurs ; nous rendons leur idée possible.</p></div>
+      <div><p class="numero">03</p><h3>Singularité</h3><p>Ni série ni standard : chaque pièce est pensée une fois, pour une intention, des personnes, un lieu.</p></div>
+    </div>
+    <p style="margin-top:40px"><a class="bouton" href="creer-son-projet.html">Commencer un projet →</a></p>
+  </section>
+</main>
+
+<footer class="pied"></footer>
+<script src="site.js"></script>
+<script>rendreDans(document.getElementById('image'), tirer('organique', 5), {marge: -0.9, fond1: '#efe9e0', fond2: '#e2d9cc'});</script>
+</body>
+</html>

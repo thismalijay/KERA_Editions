@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier de motifs · Kera Editions</title>
+<meta name="description" content="Dessinez votre moucharabieh en céramique, voyez-le en 3D avec son ombre portée, puis présentez votre projet.">
+<link rel="stylesheet" href="kera.css">
+<style>
+  /* ---------- 1. Construire sa forme ---------- */
+  .construire{padding:34px var(--marge) 40px}
+  .titre-page{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;flex-wrap:wrap;margin-bottom:26px}
+  .titre-page h1{font-weight:500;font-size:clamp(30px,3.4vw,48px);margin:8px 0 0}
+  .titre-page p{margin:0;color:var(--gris);max-width:520px}
+  .titre-page a{color:var(--encre)}
+  .atelier{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(310px,.75fr);gap:clamp(26px,3.5vw,60px);align-items:start}
+
+  .scene{position:sticky;top:96px}
+  .stage{position:relative;height:min(72vh,780px);min-height:420px;background:#f1ebe2;overflow:hidden}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%}
+  #c2d{display:none;background:var(--sable)}
+  .barre{position:absolute;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;pointer-events:none}
+  .barre > *{pointer-events:auto}
+  .barre.haut{top:16px} .barre.bas{bottom:16px}
+  .onglets{display:flex;background:rgba(255,255,255,.88);border:1px solid var(--ligne)}
+  .onglets button{padding:9px 18px;font-family:'Outfit',sans-serif;font-size:15px;letter-spacing:.04em}
+  .onglets button[aria-pressed=true]{background:var(--encre);color:#fff}
+  .pastille-btn{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.88);border:1px solid var(--ligne);padding:9px 14px;font-family:'Outfit',sans-serif;font-size:14.5px}
+  .pastille-btn[aria-pressed=true]{border-color:var(--encre)}
+  .pastille-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+  .lumiere{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.88);border:1px solid var(--ligne);padding:6px 14px;font-family:'Outfit',sans-serif;font-size:14.5px}
+  .lumiere input{width:130px}
+  .astuce{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(29,30,32,.78);color:#fff;padding:9px 16px;
+    font-family:'Outfit',sans-serif;font-size:14.5px;pointer-events:none;transition:opacity .6s}
+  .astuce.cachee{opacity:0}
+  .calcul{position:absolute;right:16px;top:64px;font-family:'Outfit',sans-serif;font-size:13.5px;color:var(--gris);opacity:0;transition:opacity .2s}
+  .calcul.on{opacity:1}
+  .mesure{font-family:'Outfit',sans-serif;font-size:14px;color:var(--gris);background:rgba(255,255,255,.88);padding:6px 12px}
+  .stage:fullscreen{height:100vh}
+  .verdict{display:flex;gap:12px;margin-top:16px;font-size:16px;line-height:1.5}
+  .verdict .point{flex:none;width:11px;height:11px;border-radius:50%;margin-top:6px;background:#7f9a6c}
+  .verdict.alerte .point{background:#c77a3a}
+  .verdict small{display:block;color:var(--gris);font-size:14.5px}
+
+  /* panneau */
+  .bloc{border-top:1px solid var(--ligne);padding:20px 0 6px}
+  .bloc:first-child{border-top:0;padding-top:0}
+  .bloc > h2,.bloc summary{font-family:'Outfit',sans-serif;font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:var(--cuivre);font-weight:400;margin:0 0 16px}
+  .formes{display:flex;flex-wrap:wrap;gap:8px}
+  .formes button{padding:8px 14px;border:1px solid var(--ligne);font-family:'Outfit',sans-serif;font-size:15px}
+  .formes button:hover{border-color:#cdbfae}
+  .formes button[aria-pressed=true]{background:var(--encre);border-color:var(--encre);color:#fff}
+  .reglage{margin-bottom:18px}
+  .reglage label,.reglage .titre{display:flex;justify-content:space-between;gap:12px;font-family:'Outfit',sans-serif;font-size:15.5px;margin-bottom:6px}
+  .reglage output{color:var(--gris);font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--encre)}
+  input[type=range]::-moz-range-track{height:1px;background:var(--encre)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--encre);margin-top:-7px;border:3px solid #fff;box-shadow:0 0 0 1px var(--encre)}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--encre);border:3px solid #fff;box-shadow:0 0 0 1px var(--encre)}
+  .choix{display:flex;flex-wrap:wrap;gap:6px 16px}
+  .choix button{font-family:'Outfit',sans-serif;font-size:15px;color:var(--gris);border-bottom:1px solid transparent}
+  .choix button[aria-pressed=true]{color:var(--encre);border-color:var(--encre)}
+  .case{display:flex !important;justify-content:flex-start !important;gap:10px;align-items:center;cursor:pointer}
+  .case input{width:17px;height:17px;accent-color:var(--encre);margin:0}
+  .duo{display:flex;gap:10px;margin:2px 0 18px} .duo .bouton{flex:1;padding:12px 10px}
+  details.bloc summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;padding-bottom:14px;margin:0}
+  details.bloc summary::-webkit-details-marker{display:none}
+  details.bloc summary::after{content:'+';font-size:20px;line-height:.8;color:var(--encre)}
+  details.bloc[open] summary::after{content:'–'}
+  .controles{font-size:15px;color:var(--gris);line-height:1.8;margin:0 0 16px;padding:0;list-style:none}
+  .controles li::before{content:'·';margin-right:8px;color:var(--cuivre)}
+  .actions .bouton.plein{width:100%;padding:16px;text-transform:uppercase;letter-spacing:.14em;font-size:14.5px}
+  .liens{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;margin-top:14px;font-family:'Outfit',sans-serif;font-size:15px}
+  .liens button{border-bottom:1px solid var(--ligne)} .liens button:hover{border-color:var(--encre)}
+  .message{min-height:24px;margin-top:10px;font-size:14.5px;color:var(--cuivre);text-align:center}
+
+  /* venu d'un mur : on dessine un motif pour lui */
+  .pour-mur{display:flex;justify-content:space-between;align-items:center;gap:18px 30px;flex-wrap:wrap;background:var(--sable);border-left:3px solid var(--cuivre);padding:16px 20px;margin:-8px 0 24px}
+  .pour-mur[hidden]{display:none}
+  .pour-mur p{margin:0;max-width:640px} .pour-mur small{display:block;color:var(--gris);font-size:14.5px}
+  .pour-mur .liens-mur{display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-family:'Outfit',sans-serif}
+  .pour-mur .liens-mur a:not(.bouton){color:var(--gris)}
+
+  /* ---------- 2. Banque de formes ---------- */
+  .banque{background:var(--sable);padding:70px var(--marge) 80px;margin-top:40px}
+  .banque > p{color:var(--gris);margin:0 0 40px;max-width:640px}
+  .famille{display:grid;grid-template-columns:minmax(220px,.8fr) 3fr;gap:30px;align-items:center;padding:26px 0;border-top:1px solid #e2dbd0}
+  .famille h3{font-size:24px;margin:0 0 6px}
+  .famille p{color:var(--gris);font-size:15.5px;margin:0 0 16px}
+  .tuiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .tuile{position:relative;aspect-ratio:1;background:#fff;overflow:hidden}
+  .tuile canvas{width:100%;height:100%;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+  .tuile:hover canvas,.tuile:focus-visible canvas{transform:scale(1.04)}
+  .tuile span{position:absolute;left:10px;bottom:8px;font-family:'Outfit',sans-serif;font-size:13.5px;background:rgba(255,255,255,.9);padding:3px 9px;opacity:0;transition:opacity .25s}
+  .tuile:hover span,.tuile:focus-visible span{opacity:1}
+
+  @media (max-width:1100px){
+    .atelier{grid-template-columns:1fr} .scene{position:static} .stage{height:68vw;min-height:320px}
+    .famille{grid-template-columns:1fr} .tuiles{grid-template-columns:repeat(2,1fr)}
+    .lumiere input{width:90px}
+  }
+  @media (max-width:600px){
+    .stage{height:112vw}
+    .onglets button,.pastille-btn{white-space:nowrap;padding:8px 11px;font-size:14px}
+    .pastille-btn .txt,.mesure{display:none}
+    .lumiere{padding:5px 10px} .lumiere input{width:80px}
+    .barre{left:10px;right:10px} .barre.haut{top:10px} .barre.bas{bottom:10px}
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script src="moteur.js"></script>
+<script src="kera.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu</a>
+<header data-page="projet"></header>
+
+<main id="contenu">
+  <!-- 1. CONSTRUIRE SA FORME -->
+  <section class="construire" id="atelier" aria-labelledby="titreAtelier">
+    <div class="titre-page">
+      <div><p class="surtitre"><a href="creer-son-projet.html" style="color:inherit">Créer son projet</a> · Atelier de motifs</p><h1 id="titreAtelier">Dessinez votre motif</h1></div>
+      <p>Réglez votre moucharabieh et regardez-le en 3D, avec la lumière qui le traverse. En panne d'idée ?
+        <a href="#inspirations">Parcourez la banque de formes ↓</a><br>
+        Pour en faire un claustra dans votre pièce : <a href="creer-son-projet.html">Créer son projet →</a></p>
+    </div>
+    <div class="pour-mur" id="pourMur" role="region" aria-label="Motif pour un mur" hidden>
+      <p><b>Vous dessinez un motif pour votre claustra « <span id="nomMur"></span> ».</b>
+        <small>Il couvrira ses zones d'un seul tenant<span id="tailleMur"></span>. Réglez-le ici, ou partez de la banque de formes, puis ramenez-le sur le claustra.</small></p>
+      <div class="liens-mur"><a class="bouton plein" id="btMurOk" href="creer-son-projet.html">Utiliser ce motif pour mon claustra →</a><a id="btMurRetour" href="creer-son-projet.html">Revenir sans changer</a></div>
+    </div>
+
+    <div class="atelier">
+      <div class="scene">
+        <div class="stage" id="stage" aria-label="Aperçu de la pièce">
+          <div id="v3d" role="img" aria-label="Pièce en 3D devant un mur, à faire tourner"></div>
+          <canvas id="c2d" role="img" aria-label="Plan de la pièce"></canvas>
+          <div class="astuce" id="astuce">Glissez pour tourner</div>
+          <div class="calcul" id="busy" aria-hidden="true">calcul…</div>
+          <div class="barre haut">
+            <div class="onglets" role="group" aria-label="Vue">
+              <button id="bt3d" aria-pressed="true">Voir en 3D</button>
+              <button id="bt2d" aria-pressed="false">Plan</button>
+            </div>
+            <button class="pastille-btn" id="btPlein" aria-label="Plein écran"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg><span class="txt">Plein écran</span></button>
+          </div>
+          <div class="barre bas" id="outils3d">
+            <button class="pastille-btn" id="btTourne" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M12 1v3.2H8.8"/></svg>Rotation</button>
+            <label class="lumiere"><span>Lumière</span><input type="range" id="lumiere" min="-70" max="70" step="1" value="-35" aria-label="Direction de la lumière"></label>
+            <span class="mesure" id="mesure"></span>
+          </div>
+        </div>
+        <div class="verdict" id="verdict" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="panneau" aria-label="Réglages de la pièce">
+        <div class="bloc">
+          <h2 id="tForme">Forme</h2>
+          <div class="formes" id="formes" role="group" aria-labelledby="tForme"></div>
+        </div>
+        <div class="bloc">
+          <h2>L'essentiel</h2>
+          <div id="essentiel"></div>
+          <div class="duo"><button class="bouton" id="btVarier">Varier</button><button class="bouton" id="btAlea">Nouvelle pièce</button></div>
+        </div>
+        <div class="bloc"><h2>Dimensions</h2><div id="dimensions"></div></div>
+        <details class="bloc"><summary>Tous les réglages</summary><div id="avances"></div></details>
+        <details class="bloc"><summary>Fabrication</summary><ul class="controles" id="controles"></ul><div id="fabrication"></div></details>
+        <div class="bloc actions">
+          <a class="bouton plein" id="btProjet" href="contact.html">Présenter mon projet →</a>
+          <a class="bouton" id="btEspace" href="creer-son-projet.html" style="display:block;width:100%;margin-top:10px;padding:14px;text-align:center">Faire un claustra avec ce motif →</a>
+          <div class="liens">
+            <button id="btSTL">Fichier 3D (STL)</button>
+            <button id="btSVG">Plan SVG</button>
+            <button id="btLien">Copier le lien</button>
+          </div>
+          <div class="message" id="message" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. BANQUE DE FORMES (inspirations) -->
+  <section class="banque" id="inspirations" aria-labelledby="titreBanque">
+    <p class="surtitre">Inspirations</p>
+    <h2 id="titreBanque" style="margin-top:10px">Banque de formes</h2>
+    <p>Cinq familles de dessins, chacune infinie. Cliquez sur une forme : elle s'ouvre dans l'atelier, prête à être ajustée.</p>
+    <div id="familles"></div>
+  </section>
+</main>
+
+<footer class="pied"></footer>
+<script src="site.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+window.THREE = THREE;                // le moteur s'en sert pour trianguler le volume
+
+const $ = id => document.getElementById(id);
+const etat = {resultat: null, maillage: null, vue: '3d', erreur: null};
+
+/* ---------- La pièce vit dans l'adresse de la page (#p=…) ---------- */
+function lireHash() {
+  try { const m = location.hash.match(/p=([^&]+)/); return m ? JSON.parse(decodeURIComponent(m[1])) : {style: 'vegetal'}; } catch { return {style: 'vegetal'}; }
+}
+let params = normaliser(lireHash());
+// venu de « Murs dans l'espace » : ?pour=mur&slot=…&scene=… — le motif repart vers le mur
+const Q = new URLSearchParams(location.search), POUR_MUR = Q.get('pour') === 'mur' && Q.has('scene') && Q.has('slot');
+if (POUR_MUR) {
+  $('pourMur').hidden = false; $('nomMur').textContent = Q.get('nom') || 'mon claustra';
+  if (Q.get('taille')) $('tailleMur').textContent = ` (claustra de ${Q.get('taille')})`;
+  $('btProjet').hidden = true;
+  $('btEspace').textContent = 'Utiliser ce motif pour mon claustra →'; $('btEspace').classList.add('plein');
+  $('btMurRetour').href = 'creer-son-projet.html#e=' + encodeURIComponent(Q.get('scene'));
+}
+const versAdresse = () => '#p=' + encodeURIComponent(JSON.stringify(params));
+function ecrireHash() {
+  try { history.replaceState(null, '', versAdresse()); } catch {}
+  $('btProjet').href = 'contact.html' + versAdresse();
+  // la pièce devient un claustra de 2,4 × 2,2 m, fait de modules de sa taille, contre le mur du fond
+  if (POUR_MUR) {
+    $('btMurOk').href = $('btEspace').href = `creer-son-projet.html?slot=${encodeURIComponent(Q.get('slot'))}&p=${encodeURIComponent(JSON.stringify(params))}#e=${encodeURIComponent(Q.get('scene'))}`;
+    return;
+  }
+  $('btEspace').href = 'creer-son-projet.html#e=' + encodeURIComponent(JSON.stringify({objets: [{nom: 'Mon claustra', longueur: 2.4, hauteur: 2.2,
+    epaisseur: 0.06, posY: 0.6, motifs: [{p: params, zoom: 1}]}]}));
+}
+
+/* ====================================================================
+   PANNEAU : l'essentiel visible, le reste replié
+   ==================================================================== */
+const parCle = Object.fromEntries(SCHEMA.map(s => [s.k, s]));
+const DIMENSIONS = ['cote', 'epaisseur', 'brin'];
+const FAB = ['cadre', 'minBrin', 'minTrou', 'supprIlots', 'boucherTrous'];
+const majCtrl = [];
+let nId = 0;
+function controle(s, parent) {
+  const id = 'r' + (nId++), d = document.createElement('div'); d.className = 'reglage';
+  if (s.type === 'select') {
+    d.innerHTML = `<div class="titre" id="${id}">${libelle(s)}</div><div class="choix" role="group" aria-labelledby="${id}"></div>`;
+    for (const [v, t] of Object.entries(s.options)) {
+      const b = document.createElement('button'); b.textContent = v; b.title = t; b.setAttribute('aria-label', t);
+      b.onclick = () => { params[s.k] = v; majPanneau(); surChangement(); };
+      d.querySelector('.choix').appendChild(b);
+      majCtrl.push(() => b.setAttribute('aria-pressed', params[s.k] === v));
+    }
+  } else if (s.type === 'check') {
+    d.innerHTML = `<label class="case"><input type="checkbox"> ${libelle(s)}</label>`;
+    const el = d.querySelector('input');
+    el.onchange = () => { params[s.k] = el.checked; surChangement(); };
+    majCtrl.push(() => el.checked = params[s.k]);
+  } else {
+    d.innerHTML = `<label for="${id}"><span>${libelle(s)}</span><output for="${id}"></output></label><input type="range" id="${id}" min="${s.min}" max="${s.max}" step="${s.step}">`;
+    const el = d.querySelector('input'), out = d.querySelector('output');
+    el.oninput = () => { params[s.k] = arr(+el.value, s); out.textContent = params[s.k]; surChangement(); };
+    majCtrl.push(() => { el.value = params[s.k]; out.textContent = params[s.k]; });
+  }
+  parent.appendChild(d);
+}
+function construirePanneau() {
+  majCtrl.length = 0;
+  for (const id of ['essentiel', 'avances', 'dimensions', 'fabrication']) $(id).innerHTML = '';
+  const st = params.style, ess = ESSENTIELS[st] || [];
+  for (const k of ess) controle(parCle[k], $('essentiel'));
+  for (const s of SCHEMA) {
+    if (ess.includes(s.k) || DIMENSIONS.includes(s.k) || FAB.includes(s.k) || s.k === 'style') continue;
+    const fam = s.pour === st, deformation = s.g === 'Déformations' && (!s.pour || fam);
+    if (fam || s.k === 'rotation' || deformation) controle(s, $('avances'));
+  }
+  for (const k of DIMENSIONS) controle(parCle[k], $('dimensions'));
+  for (const k of FAB) controle(parCle[k], $('fabrication'));
+  majPanneau();
+}
+function majPanneau() {
+  majCtrl.forEach(f => f());
+  document.querySelectorAll('#formes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.style === params.style));
+}
+for (const f of FAMILLES) {
+  const b = document.createElement('button'); b.textContent = f.nom; b.dataset.style = f.style;
+  b.onclick = () => { if (f.style !== params.style) charger({...DEFAUTS, style: f.style}); };
+  $('formes').appendChild(b);
+}
+// dimensions, épaisseur de matière et fabrication suivent d'une pièce à l'autre
+const garderFab = p => { for (const k of FABRICATION.concat('brin')) p[k] = params[k]; return normaliser(p); };
+function charger(p, garder = true) { params = garder ? garderFab({...p}) : normaliser(p); construirePanneau(); surChangement(); }
+
+/* Varier / Nouvelle pièce : quelques essais, on garde une pièce sans défaut */
+let recherche = false;
+const defauts = r => 100 * r.nbIlots + 5 * r.zonesFines.length + r.petitsTrous.length;
+async function chercher(candidat) {
+  if (recherche) return; recherche = true; $('busy').classList.add('on');
+  const t0 = performance.now(); let meilleur = null, min = Infinity;
+  for (let i = 0; i < 10 && performance.now() - t0 < 1200; i++) {
+    await new Promise(r => setTimeout(r, 0));
+    const p = garderFab(candidat());
+    let n; try { n = defauts(epaissir(genererMotif(p), {...p, supprIlots: false})); } catch { continue; }
+    if (n < min) { min = n; meilleur = p; }
+    if (!n) break;
+  }
+  recherche = false;
+  if (meilleur) { params = meilleur; majPanneau(); surChangement(); } else $('busy').classList.remove('on');
+}
+const graine = () => Math.floor(Math.random() * 1e6);
+$('btVarier').onclick = () => chercher(() => varier(params, graine(), 0.25));
+$('btAlea').onclick = () => chercher(() => tirer(params.style, graine()));
+
+/* ====================================================================
+   CALCUL : le dessin vite, le volume 3D juste après
+   ==================================================================== */
+let minut2d = null, minut3d = null;
+function surChangement() {
+  ecrireHash(); etat.maillage = null;
+  $('busy').classList.add('on');
+  clearTimeout(minut2d); clearTimeout(minut3d);
+  minut2d = setTimeout(calculer2D, 80);
+}
+function calculer2D() {
+  try { etat.resultat = epaissir(genererMotif(params), params); etat.erreur = null; }
+  catch (e) { etat.erreur = e; console.error(e); }
+  majVerdict();
+  $('mesure').textContent = `${params.cote} × ${params.cote} mm · ép. ${params.epaisseur} mm`;
+  if (etat.vue === '2d') { dessiner2D(); $('busy').classList.remove('on'); }
+  else minut3d = setTimeout(() => { maj3D(); $('busy').classList.remove('on'); }, 60);
+}
+function maillage() {
+  if (!etat.maillage && etat.resultat) etat.maillage = extruder(etat.resultat.pieces, params);
+  return etat.maillage;
+}
+
+/* ---------- Plan : rendu argile + repères orange ---------- */
+const c2d = $('c2d');
+function dessiner2D() {
+  const r = etat.resultat; if (!r) return;
+  dessinerArgile(c2d, params, r, {marge: 0.07});
+  if (!(r.zonesFines.length || r.petitsTrous.length || r.pieces.some(pc => pc.ilot))) return;
+  const ctx = c2d.getContext('2d'), W = c2d.clientWidth, H = c2d.clientHeight;
+  const k = Math.min(W, H) * 0.86 / params.cote / SCALE, cx = W / 2, cy = H / 2;
+  const chemin = an => { const p = new Path2D(); for (const a of an) { a.forEach((q, i) => i ? p.lineTo(cx + q.X * k, cy - q.Y * k) : p.moveTo(cx + q.X * k, cy - q.Y * k)); p.closePath(); } return p; };
+  ctx.fillStyle = 'rgba(199,122,58,.75)';
+  for (const pc of r.pieces) if (pc.ilot) ctx.fill(chemin([pc.outer, ...pc.holes]), 'evenodd');
+  if (r.zonesFines.length) ctx.fill(chemin(r.zonesFines));
+  ctx.strokeStyle = '#c77a3a'; ctx.lineWidth = 2;
+  for (const t of r.petitsTrous) { let mx = 0, my = 0; t.forEach(q => { mx += q.X; my += q.Y; }); ctx.beginPath(); ctx.arc(cx + mx / t.length * k, cy - my / t.length * k, 9, 0, 7); ctx.stroke(); }
+}
+
+/* ---------- Verdict ---------- */
+const pl = (n, m, f = 's') => `${n} ${m}${n > 1 ? f : ''}`;
+function problemes() {
+  const p = params, r = etat.resultat, l = [];
+  if (!r) return l;
+  if (p.brin < p.minBrin) l.push(`matière plus fine que ${p.minBrin} mm`);
+  if (r.nbIlots && !r.ilotsSupprimes) l.push(pl(r.nbIlots, 'partie') + ' détachée' + (r.nbIlots > 1 ? 's' : ''));
+  if (r.zonesFines.length) l.push(pl(r.zonesFines.length, 'passage') + ' trop fin' + (r.zonesFines.length > 1 ? 's' : ''));
+  if (r.petitsTrous.length) l.push(pl(r.petitsTrous.length, 'trou') + ' trop petit' + (r.petitsTrous.length > 1 ? 's' : ''));
+  return l;
+}
+function majVerdict() {
+  const v = $('verdict'), r = etat.resultat;
+  if (etat.erreur) { v.className = 'verdict alerte'; v.innerHTML = '<span class="point" aria-hidden="true"></span><span>Cette combinaison ne fonctionne pas. Essayez « Varier ».</span>'; return; }
+  if (!r) return;
+  const l = problemes(), ouv = Math.round(r.ouverture * 100), p = params;
+  v.className = 'verdict' + (l.length ? ' alerte' : '');
+  v.innerHTML = l.length
+    ? `<span class="point" aria-hidden="true"></span><span>À revoir avant fabrication : ${l.join(', ')}.<small>Les endroits sont marqués en orange sur le plan. « Varier » ou un peu plus d'épaisseur de matière suffit souvent.</small></span>`
+    : `<span class="point" aria-hidden="true"></span><span>Prête à fabriquer.<small>${ouv} % de jour, d'un seul tenant, sans passage trop fin.</small></span>`;
+  $('controles').innerHTML = [
+    r.nbIlots ? pl(r.nbIlots, 'partie') + ' détachée(s)' + (r.ilotsSupprimes ? ', retirée(s)' : '') : 'Pièce d\'un seul tenant',
+    r.zonesFines.length ? pl(r.zonesFines.length, 'passage') + ' sous ' + p.minBrin + ' mm' : 'Aucun passage sous ' + p.minBrin + ' mm',
+    r.petitsTrous.length ? pl(r.petitsTrous.length, 'trou') + ' sous ⌀ ' + p.minTrou + ' mm' : r.trousBouches ? pl(r.trousBouches, 'petit trou') + ' bouché(s)' : 'Aucun trou sous ⌀ ' + p.minTrou + ' mm',
+    `Part de jour : ${ouv} %`,
+  ].map(t => `<li>${t}</li>`).join('');
+}
+
+/* ====================================================================
+   3D : la pièce devant un mur, la lumière la traverse et dessine son ombre
+   ==================================================================== */
+let r3 = null;
+function init3D() {
+  const el = $('v3d');
+  const renderer = new THREE.WebGLRenderer({antialias: true});
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  el.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf1ebe2);
+  const camera = new THREE.PerspectiveCamera(30, 1, 1, 8000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.enablePan = false;
+  controls.minPolarAngle = 0.35; controls.maxPolarAngle = 2.6;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d0c6, 1.0));
+  const soleil = new THREE.DirectionalLight(0xfffaf3, 2.3);
+  soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.4;
+  scene.add(soleil); scene.add(soleil.target);
+  const mur = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({color: 0xf6f3ef, roughness: 1}));
+  mur.receiveShadow = true; scene.add(mur);
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({color: 0xe8dece, roughness: 0.85}));
+  mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+  r3 = {renderer, scene, camera, controls, mesh, mur, soleil, taille: null, tourne: true, dist: 1};
+  controls.addEventListener('start', () => { $('astuce').classList.add('cachee'); arreterRotation(); });
+  const t0 = performance.now();
+  const boucle = () => {
+    requestAnimationFrame(boucle);
+    if (etat.vue !== '3d') return;
+    if (r3.tourne) {             // lent balancement de gauche à droite : on voit le relief et l'ombre bouger
+      const t = (performance.now() - t0) / 1000, az = 0.6 * Math.sin(t * 0.32), el = 0.12 + 0.06 * Math.sin(t * 0.21);
+      camera.position.set(r3.dist * Math.sin(az) * Math.cos(el), r3.dist * Math.sin(el), r3.dist * Math.cos(az) * Math.cos(el));
+      camera.lookAt(0, 0, -r3.taille * 0.12); controls.target.set(0, 0, -r3.taille * 0.12);
+    } else controls.update();
+    renderer.render(scene, camera);
+  };
+  boucle();
+}
+function arreterRotation() { if (r3) r3.tourne = false; $('btTourne').setAttribute('aria-pressed', 'false'); }
+function redim3D() {
+  if (!r3) return;
+  const el = $('v3d'), W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  r3.renderer.setSize(W, H); r3.camera.aspect = W / H; r3.camera.updateProjectionMatrix();
+}
+function placerLumiere() {
+  if (!r3 || !r3.taille) return;
+  const S = r3.taille, a = +$('lumiere').value * Math.PI / 180, s = r3.soleil;
+  s.position.set(Math.sin(a) * S * 1.4, S * 0.9, Math.cos(a) * S * 1.6);
+  s.target.position.set(0, 0, -S * 0.35);
+  const c = s.shadow.camera; c.left = c.bottom = -S * 1.1; c.right = c.top = S * 1.1; c.near = 1; c.far = S * 5; c.updateProjectionMatrix();
+}
+function maj3D() {
+  if (!r3) init3D();
+  redim3D();
+  const m = maillage(); if (!m) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(m, 3));
+  geo.computeVertexNormals(); geo.translate(0, 0, -params.epaisseur / 2);
+  r3.mesh.geometry.dispose(); r3.mesh.geometry = geo;
+  const S = params.cote;
+  r3.mur.scale.set(S * 8, S * 8, 1); r3.mur.position.set(0, 0, -S * 0.35);
+  if (r3.taille !== S) {
+    r3.taille = S;
+    r3.dist = S * 0.95 / Math.tan(r3.camera.fov * Math.PI / 360) / Math.min(1, r3.camera.aspect);
+    r3.camera.position.set(0, S * 0.1, r3.dist); r3.controls.target.set(0, 0, -S * 0.12);
+  }
+  placerLumiere();
+}
+$('lumiere').oninput = placerLumiere;
+$('btTourne').onclick = () => {
+  if (!r3) return;
+  r3.tourne = !r3.tourne; $('btTourne').setAttribute('aria-pressed', r3.tourne);
+  if (r3.tourne) r3.dist = r3.camera.position.distanceTo(new THREE.Vector3(0, 0, -r3.taille * 0.12));
+};
+$('btPlein').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen?.();
+function vue(v) {
+  etat.vue = v;
+  $('bt3d').setAttribute('aria-pressed', v === '3d'); $('bt2d').setAttribute('aria-pressed', v === '2d');
+  $('v3d').style.display = v === '3d' ? 'block' : 'none'; c2d.style.display = v === '2d' ? 'block' : 'none';
+  $('outils3d').style.visibility = v === '3d' ? 'visible' : 'hidden'; $('astuce').style.display = v === '3d' ? '' : 'none';
+  if (v === '3d') { $('busy').classList.add('on'); setTimeout(() => { maj3D(); $('busy').classList.remove('on'); }, 30); } else dessiner2D();
+}
+$('bt3d').onclick = () => vue('3d'); $('bt2d').onclick = () => vue('2d');
+setTimeout(() => $('astuce').classList.add('cachee'), 6000);
+
+/* ====================================================================
+   FICHIERS
+   ==================================================================== */
+function telecharger(contenu, type, nom) {
+  const url = URL.createObjectURL(new Blob([contenu], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const nomFichier = ext => `kera_${params.style}_${params.cote}mm.${ext}`;
+const dire = t => { $('message').textContent = t; };
+$('btSTL').onclick = () => { dire('Préparation du fichier…'); setTimeout(() => {
+  const m = maillage(); if (!m) return;
+  if (!verifierEtanche(m).etanche && !confirm('Le volume a de petits défauts de maillage. Télécharger quand même ?')) { dire(''); return; }
+  telecharger(versSTL(m), 'model/stl', nomFichier('stl'));
+  dire(problemes().length ? 'Fichier téléchargé. Attention : la pièce est à revoir avant fabrication.' : 'Fichier 3D téléchargé.');
+}, 20); };
+$('btSVG').onclick = () => { if (etat.resultat) { telecharger(versSVG(etat.resultat.pieces, params), 'image/svg+xml', nomFichier('svg')); dire('Plan SVG téléchargé.'); } };
+$('btLien').onclick = async () => { const l = location.href; try { await navigator.clipboard.writeText(l); dire('Lien copié : il rouvre exactement cette pièce.'); } catch { prompt('Copiez ce lien :', l); } };
+
+/* ====================================================================
+   BANQUE DE FORMES : un clic ouvre la forme dans l'atelier
+   ==================================================================== */
+const ouvrirDansAtelier = p => { charger(p); $('atelier').scrollIntoView({behavior: 'smooth'}); if (etat.vue !== '3d') vue('3d'); };
+const visibles = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; visibles.unobserve(e.target);
+  rendreDans(e.target.querySelector('canvas'), e.target._piece, {marge: 0.07});
+}), {rootMargin: '300px'});
+FAMILLES.forEach((f, i) => {
+  const art = document.createElement('article'); art.className = 'famille';
+  art.innerHTML = `<div><h3>${f.nom}</h3><p>${f.texte}</p><button class="bouton">Construire cette forme ↑</button></div><div class="tuiles"></div>`;
+  art.querySelector('.bouton').onclick = () => ouvrirDansAtelier({...DEFAUTS, style: f.style});
+  for (let k = 0; k < 4; k++) {
+    const p = tirer(f.style, 40 + i * 17 + k * 5);
+    const t = document.createElement('button'); t.className = 'tuile'; t._piece = p;
+    t.setAttribute('aria-label', `Ouvrir cette pièce ${f.nom.toLowerCase()} dans l'atelier`);
+    t.innerHTML = `<canvas aria-hidden="true"></canvas><span>Ouvrir dans l'atelier</span>`;
+    t.onclick = () => ouvrirDansAtelier(p);
+    art.querySelector('.tuiles').appendChild(t); visibles.observe(t);
+  }
+  $('familles').appendChild(art);
+});
+
+/* ---------- Démarrage ---------- */
+addEventListener('hashchange', () => { params = normaliser(lireHash()); construirePanneau(); surChangement(); });
+new ResizeObserver(() => { if (etat.vue === '2d') dessiner2D(); else redim3D(); }).observe($('stage'));
+construirePanneau(); surChangement();
+window.kera = {get params() { return params; }, get etat() { return etat; }, get r3() { return r3; }, charger, vue};
+</script>
+</body>
+</html>

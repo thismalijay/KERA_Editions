@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact · Kera Editions</title>
+<link rel="stylesheet" href="kera.css">
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script src="moteur.js"></script>
+<script src="kera.js"></script>
+<style>
+  .contact{display:grid;grid-template-columns:1fr 1.1fr;gap:6vw;max-width:1250px;margin:0 auto;padding:60px var(--marge) 40px}
+  .formulaire{display:grid;grid-template-columns:1fr 1fr;gap:18px 22px}
+  .formulaire .large{grid-column:1/-1}
+  .formulaire label{display:block;font-family:'Outfit',sans-serif;font-size:15px;margin-bottom:6px}
+  .formulaire input,.formulaire textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid #cfc7bc;background:#fff;color:var(--encre)}
+  .formulaire input:focus,.formulaire textarea:focus{outline:2px solid var(--cuivre);outline-offset:0;border-color:var(--cuivre)}
+  .formulaire textarea{min-height:170px;resize:vertical}
+  .piece{display:none;grid-template-columns:120px 1fr;gap:18px;align-items:center;background:var(--sable);padding:14px;margin-bottom:22px}
+  .piece.on{display:grid}
+  .piece canvas{width:120px;height:120px}
+  .piece p{margin:0;font-size:15.5px}
+  .note{font-size:14.5px;color:var(--gris)}
+  @media (max-width:980px){ .contact,.formulaire{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu</a>
+<header data-page="contact"></header>
+
+<main id="contenu" class="contact">
+  <div>
+    <p class="surtitre">Contact</p>
+    <h1 style="font-weight:500;font-size:clamp(30px,3.2vw,44px);margin:12px 0 20px">Un lieu à transformer, une pièce à créer&nbsp;?</h1>
+    <p>Architectes, designers, artistes, hôtels, restaurants, boutiques ou propriétaires : vous imaginez un espace
+      d'exception ou une pièce unique. Claustras, murs, luminaires, pièces signature : racontez-nous votre lieu et votre
+      intention, nous construirons le projet avec vous. Réponse rapide.</p>
+    <p class="note">contact@kera-editions.com<br>+33 6 37 79 95 47</p>
+    <p style="margin-top:30px"><a class="bouton" href="creer-son-projet.html">Ou dessinez d'abord votre projet →</a></p>
+  </div>
+
+  <div>
+    <div class="piece" id="piece">
+      <canvas id="apercu" role="img" aria-label="Votre pièce"></canvas>
+      <img id="apercuImg" alt="Votre projet" hidden style="width:120px;height:120px;object-fit:cover">
+      <p><strong>Votre pièce est jointe à la demande.</strong><br><span id="pieceTexte"></span><br>
+        <a href="#" id="pieceLien">Revenir la modifier</a></p>
+    </div>
+    <form class="formulaire" id="formulaire" novalidate>
+      <div><label for="prenom">Prénom*</label><input id="prenom" name="prenom" autocomplete="given-name" required></div>
+      <div><label for="nom">Nom de famille*</label><input id="nom" name="nom" autocomplete="family-name" required></div>
+      <div><label for="email">Email*</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+      <div><label for="tel">Numéro de téléphone*</label><input id="tel" name="tel" type="tel" autocomplete="tel" required></div>
+      <div class="large"><label for="message">Message*</label><textarea id="message" name="message" placeholder="Descriptif du projet" required></textarea></div>
+      <div class="large"><button class="bouton plein" type="submit">Présenter mon projet</button>
+        <p class="note" id="retour" role="status" aria-live="polite"></p></div>
+    </form>
+  </div>
+</main>
+
+<footer class="pied"></footer>
+<script src="site.js"></script>
+<script>
+  // une pièce venue de « Créer son projet » arrive dans l'adresse (#p=…)
+  let piece = null;
+  try { const m = location.hash.match(/p=([^&]+)/); if (m) piece = normaliser(JSON.parse(decodeURIComponent(m[1]))); } catch {}
+  if (piece) {
+    const lien = new URL('atelier-motifs.html#p=' + encodeURIComponent(JSON.stringify(piece)), location.href).href;
+    document.getElementById('piece').classList.add('on');
+    document.getElementById('pieceTexte').textContent = `${famille(piece.style).nom}, ${piece.cote} × ${piece.cote} mm, ${piece.epaisseur} mm d'épaisseur`;
+    document.getElementById('pieceLien').href = lien;
+    document.getElementById('message').value = `Bonjour,\n\nJe souhaite faire fabriquer cette pièce : ${famille(piece.style).nom}, ${piece.cote} × ${piece.cote} mm.\nLien de la pièce : ${lien}\n\n`;
+    rendreDans(document.getElementById('apercu'), piece, {marge: 0.06});
+  }
+  // un projet de claustras venu de « Claustras dans l'espace » arrive dans l'adresse (#c=…)
+  let projet = null;
+  try {
+    const m = location.hash.match(/c=([^&]+)/);
+    if (m) { projet = JSON.parse(decodeURIComponent(m[1]));
+      const u = new URL(projet.lien, location.href);           // uniquement un lien vers notre propre page
+      if (u.origin !== location.origin || !/creer-son-projet\.html$/.test(u.pathname)) projet = null; else projet.lien = u.href; }
+  } catch { projet = null; }
+  if (projet) {
+    const n = projet.n || 1, texte = String(projet.resume || '').slice(0, 2000);
+    document.getElementById('piece').classList.add('on');
+    document.querySelector('#piece strong').textContent = `Votre projet (${n} claustra${n > 1 ? 's' : ''}) est joint à la demande.`;
+    document.getElementById('pieceTexte').textContent = texte.replace(/\n/g, ' · ');
+    document.getElementById('pieceLien').href = projet.lien; document.getElementById('pieceLien').textContent = 'Revenir modifier le projet';
+    // la vignette de la pièce laisse la place à l'image du projet (ou à rien)
+    const cv = document.getElementById('apercu'), im = document.getElementById('apercuImg');
+    let img = null; try { img = sessionStorage.getItem('kera-apercu'); } catch {}
+    if (img && img.startsWith('data:image/')) { im.src = img; im.hidden = false; cv.replaceWith(im); }
+    else { cv.remove(); im.remove(); document.getElementById('piece').style.gridTemplateColumns = '1fr'; }
+    document.getElementById('message').value = `Bonjour,\n\nJe souhaite faire fabriquer ce projet de claustra${n > 1 ? 's' : ''} :\n${texte}\n\nLien du projet : ${projet.lien}\n\n`;
+  }
+  // site statique : la demande s'ouvre dans la messagerie de la personne, prête à envoyer
+  document.getElementById('formulaire').onsubmit = e => {
+    e.preventDefault();
+    const f = e.target, vides = [...f.querySelectorAll('[required]')].filter(x => !x.value.trim() || !x.checkValidity());
+    f.querySelectorAll('[required]').forEach(x => x.setAttribute('aria-invalid', vides.includes(x)));
+    if (vides.length) { document.getElementById('retour').textContent = 'Merci de remplir les champs marqués d\'un astérisque.'; vides[0].focus(); return; }
+    const corps = `${f.message.value}\n\n${f.prenom.value} ${f.nom.value}\n${f.email.value} · ${f.tel.value}`;
+    location.href = 'mailto:contact@kera-editions.com?subject=' + encodeURIComponent('Projet : ' + f.prenom.value + ' ' + f.nom.value) + '&body=' + encodeURIComponent(corps);
+    document.getElementById('retour').textContent = 'Votre messagerie s\'ouvre avec la demande prête à envoyer.';
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moucharabieh 3D : colonnes paramétriques</title>
+<style>
+  :root{
+    --bg:#15120e; --panel:#1e1914; --line:#3a3128; --text:#ecdfcc; --muted:#a3937f;
+    --accent:#dba75c; --ok:#5fb36b; --warn:#e3a33a; --bad:#e2533f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+  body{display:grid;grid-template-columns:330px 1fr;height:100vh;overflow:hidden}
+  aside{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px 14px 40px}
+  h1{font-size:17px;margin:0;color:var(--accent);letter-spacing:.4px}
+  .sub{color:var(--muted);font-size:12px;margin:2px 0 4px}
+  .lien{display:inline-block;color:var(--accent);font-size:12px;margin-bottom:12px;text-decoration:none}
+  .lien:hover{text-decoration:underline}
+  fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 12px;padding:6px 10px 8px}
+  legend{color:var(--accent);padding:0 5px;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.7px}
+  .row{margin:7px 0}
+  .lab{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .lab span{flex:1}
+  .lab input[type=number]{width:66px;background:#14110d;color:var(--text);border:1px solid var(--line);
+    border-radius:4px;padding:2px 4px;font:inherit;font-variant-numeric:tabular-nums;text-align:right}
+  input[type=range]{width:100%;margin:3px 0 0;accent-color:var(--accent)}
+  select{width:100%;margin-top:4px;background:#14110d;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px;font:inherit}
+  .check label{display:flex;gap:8px;align-items:center;cursor:pointer}
+  .check input{accent-color:var(--accent)}
+  main{display:grid;grid-template-rows:auto 1fr auto;min-width:0;min-height:0}
+  .toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toolbar .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+  button{background:#2a231c;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.on{background:var(--accent);color:#1a140d;border-color:var(--accent);font-weight:600}
+  button.primaire{border-color:var(--accent);color:var(--accent)}
+  .stage{position:relative;min-height:0;overflow:hidden}
+  #v3d{position:absolute;inset:0}
+  #v3d canvas{display:block}
+  #busy{position:absolute;top:10px;right:12px;background:#000a;color:var(--accent);padding:3px 9px;border-radius:12px;font-size:12px;display:none}
+  #legende{position:absolute;left:12px;bottom:10px;color:var(--muted);font-size:11.5px;background:#0009;padding:4px 8px;border-radius:6px}
+  .status{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 12px;border-top:1px solid var(--line);background:var(--panel);font-size:12.5px}
+  .chip{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+  .err{color:var(--bad)}
+  .kbd{color:var(--muted);font-size:11px;margin-top:8px}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<aside>
+  <h1>Moucharabieh 3D</h1>
+  <div class="sub">Une rangée de colonnes qui monte du bas au haut du cadre</div>
+  <a class="lien" href="index.html">← Ajours 2D (méthode de Hankin)</a><br>
+  <a class="lien" href="espace.html">→ Formes dans l'espace (pièce et pavé)</a>
+  <div id="panneau"></div>
+  <div class="kbd">Raccourcis : <b>R</b> aléatoire · <b>M</b> muter · <b>1</b> perspective · <b>2</b> contre-jour · <b>3</b> profil · <b>T</b> rotation auto</div>
+</aside>
+<main>
+  <div class="toolbar">
+    <button id="vPersp" class="on">Perspective</button>
+    <button id="vFace">Contre-jour (de face)</button>
+    <button id="vProfil">Profil</button>
+    <button id="btTourner">Rotation auto</button>
+    <span class="sep"></span>
+    <button id="btAlea" class="primaire">Aléatoire</button>
+    <button id="btMuter">Muter</button>
+    <button id="btReset">Réinitialiser</button>
+    <span class="sep"></span>
+    <button id="btSTL" class="primaire">Exporter STL</button>
+    <button id="btCopier">Copier les paramètres</button>
+    <button id="btColler">Coller les paramètres</button>
+  </div>
+  <div class="stage" id="stage">
+    <div id="v3d"></div>
+    <div id="busy">calcul…</div>
+    <div id="legende">Montré dans le sens d'impression : fenêtre debout, barre du bas sur le plateau · <span style="color:#ff5a45">rouge</span> : surplomb au-delà de l'angle maxi</div>
+  </div>
+  <div class="status" id="status"></div>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ====================================================================
+   PARAMÈTRES
+   ==================================================================== */
+const SCHEMA = [
+  {g:'Rangée', k:'colonnes', label:'Nombre de colonnes', min:2, max:30, step:1, def:9, alea:[5,14]},
+  {g:'Rangée', k:'taille', label:'Largeur des colonnes (1 = se touchent)', min:0.2, max:1.4, step:0.01, def:0.5, alea:[0.4,0.75]},
+  {g:'Rangée', k:'varTaille', label:'Largeur : centre → bords', min:-0.6, max:0.6, step:0.01, def:0, alea:[-0.35,0.35], zero:0.6},
+
+  {g:'Section', k:'cotesBas', label:'Côtés en bas (0 = cercle)', min:0, max:12, step:1, def:4, choix:[0,3,4,5,6,8]},
+  {g:'Section', k:'cotesHaut', label:'Côtés en haut (0 = cercle)', min:0, max:12, step:1, def:4, choix:[0,3,4,5,6,8]},
+  {g:'Section', k:'etoile', label:'Étoile (− pétales · + pointes)', min:-0.5, max:0.5, step:0.01, def:0.15, alea:[-0.3,0.35], zero:0.4},
+  {g:'Section', k:'rotInit', label:'Rotation de départ (°)', min:0, max:180, step:1, def:0, alea:[0,90], zero:0.5},
+  {g:'Section', k:'brins', label:'Brins par colonne (torsade)', min:1, max:6, step:1, def:1, choix:[1,1,1,2,3,4]},
+  {g:'Section', k:'tailleBrin', label:'Épaisseur des brins', min:0.25, max:0.75, step:0.01, def:0.5, alea:[0.38,0.6]},
+  {g:'Section', k:'creux', type:'check', label:'Colonnes creuses (économie de matière)', def:true, fige:true},
+  {g:'Section', k:'paroi', label:'Épaisseur de paroi (mm)', min:0.4, max:5, step:0.05, def:1.2, fige:true},
+
+  {g:'Le long de la hauteur', k:'torsion', label:'Torsion bas → haut (°)', min:-1080, max:1080, step:5, def:360, alea:[-720,720]},
+  {g:'Le long de la hauteur', k:'alternee', type:'check', label:'Torsion alternée (une colonne sur deux)', def:false},
+  {g:'Le long de la hauteur', k:'degrade', label:'Torsion : dégradé gauche → droite', min:-1, max:1, step:0.01, def:0, alea:[-1,1], zero:0.6},
+  {g:'Le long de la hauteur', k:'renflement', label:'Renflements (− étranglements)', min:-0.6, max:0.6, step:0.01, def:0.2, alea:[-0.35,0.35], zero:0.3},
+  {g:'Le long de la hauteur', k:'ondulations', label:'Nombre de renflements', min:0.5, max:10, step:0.5, def:3, alea:[1,6]},
+  {g:'Le long de la hauteur', k:'serpent', label:'Serpentement latéral (mm)', min:0, max:15, step:0.1, def:0, alea:[0,6], zero:0.6},
+  {g:'Le long de la hauteur', k:'serpentFreq', label:'Serpentement : nombre de vagues', min:0.5, max:6, step:0.5, def:1.5, alea:[0.5,3]},
+  {g:'Le long de la hauteur', k:'dephasage', label:'Décalage de phase entre colonnes', min:0, max:1, step:0.01, def:0.35, alea:[0,1], zero:0.25},
+
+  {g:'Fabrication', k:'cote', label:'Côté de la fenêtre (mm)', min:40, max:400, step:1, def:150, fige:true},
+  {g:'Fabrication', k:'cadre', label:'Largeur du cadre (mm)', min:3, max:30, step:0.5, def:8, fige:true},
+  {g:'Fabrication', k:'profondeur', label:'Profondeur du cadre (mm)', min:3, max:60, step:0.5, def:16, fige:true},
+  {g:'Fabrication', k:'minParoi', label:'Paroi mini imprimable (mm)', min:0.4, max:3, step:0.05, def:0.8, fige:true},
+  {g:'Fabrication', k:'angleMax', label:'Surplomb maxi (° depuis la verticale)', min:20, max:70, step:1, def:45, fige:true},
+  {g:'Fabrication', k:'pontMax', label:'Pont maxi sous la barre du haut (mm)', min:5, max:80, step:1, def:25, fige:true},
+  {g:'Fabrication', k:'resolution', type:'select', options:{basse:'Basse (rapide)', moyenne:'Moyenne', haute:'Haute (export)'}, def:'moyenne', label:'Résolution du maillage', fige:true},
+];
+const DEFAUTS = Object.fromEntries(SCHEMA.map(s => [s.k, s.def]));
+function normaliser(p) {
+  const out = {...DEFAUTS};
+  for (const s of SCHEMA) {
+    if (!(s.k in p)) continue;
+    let v = p[s.k];
+    if (s.type === 'select') { if (v in s.options) out[s.k] = v; }
+    else if (s.type === 'check') out[s.k] = !!v;
+    else { v = Number(v); if (isFinite(v)) out[s.k] = Math.min(s.max, Math.max(s.min, v)); }
+  }
+  return out;
+}
+const arrondirPas = (v, s) => Math.min(s.max, Math.max(s.min, Math.round(v / s.step) * s.step));
+
+/* ====================================================================
+   SECTION POLAIRE
+   Le contour d'une colonne est une courbe polaire r(a) autour de son axe vertical.
+   Polygone à n côtés : milieu d'un côté en a = 0, apothème 1 (triangle réduit à 0,7).
+   ==================================================================== */
+const pgcd = (a, b) => b ? pgcd(b, a % b) : a;
+const ppcm = (a, b) => a / pgcd(a, b) * b;
+const lisse = u => u * u * (3 - 2 * u);
+function rayonPolygone(n, a) {
+  if (n < 3) return 1;
+  const s = 2 * Math.PI / n, t = (((a + s / 2) % s) + s) % s - s / 2;
+  return (n === 3 ? 0.7 : 1) / Math.cos(t);
+}
+const branches = n => n >= 3 ? n : 8;
+const rayonSection = (n, etoile, a) => rayonPolygone(n, a) * (1 - etoile * Math.cos(branches(n) * a));
+
+/* ====================================================================
+   MAILLAGE
+   Repère d'impression : X = largeur de la fenêtre, Y = profondeur, Z = hauteur (vers le haut).
+   ==================================================================== */
+const RES = {basse: [24, 0.5], moyenne: [48, 1], haute: [96, 1.7]};
+
+/** Coque creuse entre contour extérieur O et intérieur I (sens trigo vus du dessus), niveaux Z. */
+function coqueCreuse(O, I, Z, emettre) {
+  const K = O.length, M = O[0].length;
+  for (let k = 0; k < K - 1; k++) {
+    const z0 = Z[k], z1 = Z[k + 1];
+    for (let j = 0; j < M; j++) {
+      const j1 = (j + 1) % M;
+      emettre(O[k][j], z0, O[k][j1], z0, O[k + 1][j1], z1, true);
+      emettre(O[k][j], z0, O[k + 1][j1], z1, O[k + 1][j], z1, true);
+      emettre(I[k][j], z0, I[k + 1][j1], z1, I[k][j1], z0, true);
+      emettre(I[k][j], z0, I[k + 1][j], z1, I[k + 1][j1], z1, true);
+    }
+  }
+  const zt = Z[K - 1], zb = Z[0], Ot = O[K - 1], It = I[K - 1], Ob = O[0], Ib = I[0];
+  for (let j = 0; j < M; j++) {
+    const j1 = (j + 1) % M;
+    emettre(Ot[j], zt, Ot[j1], zt, It[j1], zt, false); emettre(Ot[j], zt, It[j1], zt, It[j], zt, false);
+    emettre(Ob[j], zb, Ib[j1], zb, Ob[j1], zb, false); emettre(Ob[j], zb, Ib[j], zb, Ib[j1], zb, false);
+  }
+}
+/** Coque pleine : paroi extérieure + deux bouchons en éventail depuis l'axe C. */
+function coquePleine(O, C, Z, emettre) {
+  const K = O.length, M = O[0].length;
+  for (let k = 0; k < K - 1; k++) {
+    const z0 = Z[k], z1 = Z[k + 1];
+    for (let j = 0; j < M; j++) {
+      const j1 = (j + 1) % M;
+      emettre(O[k][j], z0, O[k][j1], z0, O[k + 1][j1], z1, true);
+      emettre(O[k][j], z0, O[k + 1][j1], z1, O[k + 1][j], z1, true);
+    }
+  }
+  const zt = Z[K - 1], zb = Z[0];
+  for (let j = 0; j < M; j++) {
+    const j1 = (j + 1) % M;
+    emettre(C[K - 1], zt, O[K - 1][j], zt, O[K - 1][j1], zt, false);
+    emettre(C[0], zb, O[0][j1], zb, O[0][j], zb, false);
+  }
+}
+
+/** construire(params) → maillage + diagnostics */
+function construire(p) {
+  const S = p.cote, c = p.cadre, D = p.profondeur;
+  const Si = S - 2 * c, n = p.colonnes, pas = Si / n;
+  const z0 = c - 1, z1 = S - c + 1, H = z1 - z0;           // les colonnes entrent de 1 mm dans les barres
+  const [base, fK] = RES[p.resolution];
+
+  const pos = [], col = [];
+  const seuil = -Math.sin(p.angleMax * Math.PI / 180);
+  let aireParois = 0, aireSurplomb = 0, pireNz = 0;
+  const cBas = new THREE.Color(0x7a4a2c), cHaut = new THREE.Color(0xe8c08a), cRouge = new THREE.Color(0xff3b2a), cCadre = new THREE.Color(0x5a3a24), cc = new THREE.Color();
+  let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+  const ajouter = (P, rouge, cadre) => {
+    for (const [x, y, z] of P) {
+      pos.push(x, y, z);
+      if (rouge) cc.copy(cRouge); else if (cadre) cc.copy(cCadre); else cc.copy(cBas).lerp(cHaut, z / S);
+      col.push(cc.r, cc.g, cc.b);
+      if (x < xmin) xmin = x; if (x > xmax) xmax = x; if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+    }
+  };
+  // triangles des colonnes (coordonnées XY + z) ; « paroi » = compte pour les surplombs
+  const emettre = (a, za, b, zb, d, zd, paroi) => {
+    const P = [[a[0], a[1], za], [b[0], b[1], zb], [d[0], d[1], zd]];
+    let rouge = false;
+    if (paroi) {
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = zb - za, vx = d[0] - a[0], vy = d[1] - a[1], vz = zd - za;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1e-12;
+      const nzn = nz / l; aireParois += l / 2;
+      if (nzn < seuil) { aireSurplomb += l / 2; rouge = true; }
+      if (nzn < pireNz) pireNz = nzn;
+    }
+    ajouter(P, rouge, false);
+  };
+
+  // ---- cadre debout : couronne dessinée dans le plan XZ puis extrudée en profondeur (Y)
+  // (échanger Y et Z est une symétrie : on inverse l'ordre des sommets pour garder les normales vers l'extérieur)
+  const emettreCadre = (a, ya, b, yb, d, yd) => ajouter([[a[0], ya, a[1]], [d[0], yd, d[1]], [b[0], yb, b[1]]], false, true);
+  const rect = (x0, za, x1, zb) => [[x0, za], [x1, za], [x1, zb], [x0, zb]];
+  const Ocadre = rect(-S / 2, 0, S / 2, S), Icadre = rect(-Si / 2, c, Si / 2, S - c);
+  coqueCreuse([Ocadre, Ocadre], [Icadre, Icadre], [-D / 2, D / 2], emettreCadre);
+
+  // ---- colonnes
+  const L = [p.cotesBas, p.cotesHaut].reduce((acc, m) => ppcm(acc, m >= 3 ? m : (p.etoile ? 8 : 1)), 1);
+  const M = (L > 1 && L <= 2 * base) ? Math.ceil(base / L) * L : base;
+  const twMax = Math.abs(p.torsion) * (1 + Math.abs(p.degrade));
+  const K = Math.max(4, Math.min(220, Math.round(Math.max(H / 1.5, twMax / 4, p.renflement ? p.ondulations * 14 : 0, p.serpent ? p.serpentFreq * 16 : 0) * fK)));
+  const da = 2 * Math.PI / M;
+  const rb = new Float64Array(M), rh = new Float64Array(M), r = new Float64Array(M);
+  for (let j = 0; j < M; j++) { rb[j] = rayonSection(p.cotesBas, p.etoile, j * da); rh[j] = rayonSection(p.cotesHaut, p.etoile, j * da); }
+  const silhouettes = Array.from({length: K + 1}, () => []);      // intervalles [xmin, xmax] par niveau
+  let paroiEcrasee = false, vidageHaut = 0;
+
+  for (let i = 0; i < n; i++) {
+    const x0 = -Si / 2 + (i + 0.5) * pas, xn = x0 / (Si / 2);
+    const phase = p.dephasage * 2 * Math.PI * i / n;
+    const tw = p.torsion * (1 + p.degrade * xn) * ((p.alternee && (i & 1)) ? -1 : 1);
+    const r0 = p.taille * pas / 2 * (1 + p.varTaille * (1 - 2 * Math.abs(xn)));
+    const k = p.brins, rayonBrin = k > 1 ? r0 * p.tailleBrin : r0, orbite = k > 1 ? r0 * (1 - p.tailleBrin) : 0;
+    for (let m = 0; m < k; m++) {
+      const O = [], I = [], C = [], Z = [];
+      for (let kk = 0; kk <= K; kk++) {
+        const u = kk / K, z = z0 + H * u;
+        const ech = 1 + p.renflement * Math.sin(Math.PI * p.ondulations * u + phase);
+        const phi = (p.rotInit + tw * u) * Math.PI / 180;
+        const axe = x0 + p.serpent * Math.sin(2 * Math.PI * p.serpentFreq * u + phase);
+        const ang = phi + 2 * Math.PI * m / k;
+        const cx = axe + orbite * ech * Math.cos(ang), cy = orbite * ech * Math.sin(ang);
+        const mm = lisse(u), rr = rayonBrin * ech;
+        for (let j = 0; j < M; j++) r[j] = (rb[j] + (rh[j] - rb[j]) * mm) * rr;
+        const o = [], ii = []; let sx0 = Infinity, sx1 = -Infinity, rinMax = 0;
+        for (let j = 0; j < M; j++) {
+          const a = j * da + phi, ca = Math.cos(a), sa = Math.sin(a);
+          const X = cx + r[j] * ca, Y = cy + r[j] * sa;
+          o.push([X, Y]); if (X < sx0) sx0 = X; if (X > sx1) sx1 = X;
+          if (p.creux) {
+            const rp = (r[(j + 1) % M] - r[(j - 1 + M) % M]) / (2 * da);
+            let rin = r[j] - p.paroi * Math.sqrt(1 + (rp / r[j]) ** 2);
+            if (rin < 0.12 * r[j]) { rin = 0.12 * r[j]; paroiEcrasee = true; }
+            if (rin > rinMax) rinMax = rin;
+            ii.push([cx + rin * ca, cy + rin * sa]);
+          }
+        }
+        if (kk === K && p.creux) vidageHaut = Math.max(vidageHaut, 2 * rinMax);
+        silhouettes[kk].push([sx0, sx1]);
+        O.push(o); I.push(ii); C.push([cx, cy]); Z.push(z);
+      }
+      if (p.creux) coqueCreuse(O, I, Z, emettre); else coquePleine(O, C, Z, emettre);
+    }
+  }
+
+  // ---- ouverture (lumière vue de face) et ponts sous la barre du haut
+  const fusion = iv => {
+    const t = iv.map(([a, b]) => [Math.max(a, -Si / 2), Math.min(b, Si / 2)]).filter(([a, b]) => b > a).sort((u, v) => u[0] - v[0]);
+    const out = []; for (const s of t) { const d = out[out.length - 1]; if (d && s[0] <= d[1]) d[1] = Math.max(d[1], s[1]); else out.push([...s]); }
+    return out;
+  };
+  let couvert = 0;
+  for (const iv of silhouettes) couvert += fusion(iv).reduce((s, [a, b]) => s + b - a, 0) / Si;
+  const ouverture = 1 - couvert / silhouettes.length;
+  const haut = fusion(silhouettes[K]); let pont = 0, prec = -Si / 2;
+  for (const [a, b] of haut) { pont = Math.max(pont, a - prec); prec = b; }
+  pont = Math.max(pont, Si / 2 - prec, vidageHaut);
+
+  return {
+    positions: new Float32Array(pos), couleurs: new Float32Array(col), colonnes: n, brins: n * p.brins,
+    paroiEcrasee, ouverture, pont,
+    surplomb: aireParois ? aireSurplomb / aireParois : 0, pireAngle: Math.asin(Math.min(1, Math.max(0, -pireNz))) * 180 / Math.PI,
+    depasse: Math.max(xmax - S / 2, -S / 2 - xmin, 0), profondeurTotale: Math.max(D, ymax - ymin),
+  };
+}
+
+/* ====================================================================
+   CONTRÔLE ET EXPORT
+   ==================================================================== */
+function verifierEtanche(pos) {
+  const ids = new Map(); let nid = 0;
+  const id = i => { const key = Math.round(pos[i] * 1e4) + ',' + Math.round(pos[i + 1] * 1e4) + ',' + Math.round(pos[i + 2] * 1e4);
+    let v = ids.get(key); if (v === undefined) { v = nid++; ids.set(key, v); } return v; };
+  const B = 2 ** 24, aretes = new Map(), nt = pos.length / 9;
+  for (let t = 0; t < nt; t++) {
+    const a = id(t * 9), b = id(t * 9 + 3), c = id(t * 9 + 6);
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) { const kk = u * B + v; aretes.set(kk, (aretes.get(kk) || 0) + 1); }
+  }
+  let mauvaises = 0;
+  for (const [kk, n] of aretes) { const u = Math.floor(kk / B), v = kk % B; if (n !== 1 || aretes.get(v * B + u) !== 1) mauvaises++; }
+  return {triangles: nt, aretesMauvaises: mauvaises, etanche: mauvaises === 0 && nt > 0};
+}
+function versSTL(pos) {
+  const n = pos.length / 9, buf = new ArrayBuffer(84 + 50 * n), dv = new DataView(buf);
+  const entete = 'Moucharabieh 3D colonnes - STL binaire en mm';
+  for (let i = 0; i < entete.length; i++) dv.setUint8(i, entete.charCodeAt(i));
+  dv.setUint32(80, n, true);
+  let o = 84;
+  for (let t = 0; t < n; t++) {
+    const i = t * 9;
+    const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2];
+    const vx = pos[i + 6] - pos[i], vy = pos[i + 7] - pos[i + 1], vz = pos[i + 8] - pos[i + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+    dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true); o += 12;
+    for (let j = 0; j < 9; j++) { dv.setFloat32(o, pos[i + j], true); o += 4; }
+    dv.setUint16(o, 0, true); o += 2;
+  }
+  return buf;
+}
+
+/* ====================================================================
+   INTERFACE
+   ==================================================================== */
+const $ = id => document.getElementById(id);
+let params = normaliser(lireHash());
+const etat = {resultat: null, erreur: null, ms: 0, controle: null};
+const majCtrl = {};
+
+function lireHash() { try { const m = location.hash.match(/c=([^&]+)/); return m ? JSON.parse(decodeURIComponent(m[1])) : {}; } catch { return {}; } }
+function ecrireHash() { try { history.replaceState(null, '', '#c=' + encodeURIComponent(JSON.stringify(params))); } catch {} }
+
+function construirePanneau() {
+  const groupes = {};
+  for (const s of SCHEMA) {
+    let fs = groupes[s.g];
+    if (!fs) { fs = document.createElement('fieldset'); fs.innerHTML = `<legend>${s.g}</legend>`; $('panneau').appendChild(fs); groupes[s.g] = fs; }
+    const row = document.createElement('div'); row.className = 'row';
+    if (s.type === 'select') {
+      row.innerHTML = `<div class="lab"><span>${s.label}</span></div><select>${Object.entries(s.options).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+      const el = row.querySelector('select');
+      el.onchange = () => { params[s.k] = el.value; surChangement(); };
+      majCtrl[s.k] = () => el.value = params[s.k];
+    } else if (s.type === 'check') {
+      row.className = 'row check';
+      row.innerHTML = `<label><input type="checkbox"> ${s.label}</label>`;
+      const el = row.querySelector('input');
+      el.onchange = () => { params[s.k] = el.checked; surChangement(); };
+      majCtrl[s.k] = () => el.checked = params[s.k];
+    } else {
+      const attrs = `min="${s.min}" max="${s.max}" step="${s.step}"`;
+      row.innerHTML = `<div class="lab"><span>${s.label}</span><input type="number" ${attrs}></div><input type="range" ${attrs}>`;
+      const num = row.querySelector('input[type=number]'), rng = row.querySelector('input[type=range]');
+      rng.oninput = () => { params[s.k] = +rng.value; num.value = rng.value; surChangement(); };
+      num.onchange = () => { params[s.k] = arrondirPas(+num.value || 0, s); majCtrl[s.k](); surChangement(); };
+      majCtrl[s.k] = () => { rng.value = params[s.k]; num.value = +(+params[s.k]).toFixed(4); };
+    }
+    fs.appendChild(row);
+  }
+}
+const majPanneau = () => Object.values(majCtrl).forEach(f => f());
+
+/* ---------- Aléatoire / Muter ---------- */
+function tirage(base) {
+  const r = Math.random, p = {...base};
+  for (const s of SCHEMA) {
+    if (s.fige) continue;
+    if (s.type === 'select') p[s.k] = Object.keys(s.options)[Math.floor(r() * Object.keys(s.options).length)];
+    else if (s.type === 'check') p[s.k] = r() < 0.3;
+    else if (s.choix) p[s.k] = s.choix[Math.floor(r() * s.choix.length)];
+    else if (s.alea) p[s.k] = (s.zero && r() < s.zero) ? 0 : arrondirPas(s.alea[0] + r() * (s.alea[1] - s.alea[0]), s);
+  }
+  if (r() < 0.5) p.cotesHaut = p.cotesBas;
+  return p;
+}
+// note : le moins de surplomb, pas de pont trop long, une fenêtre ni trop fermée ni trop vide
+const note = (res, p) => res.surplomb * 100 + (res.pont > p.pontMax ? 30 : 0) + (res.depasse > 0.01 ? 30 : 0)
+  + (res.ouverture < 0.15 ? 20 : 0) + (res.ouverture > 0.8 ? 10 : 0);
+let recherche = false;
+async function aleatoire() {
+  if (recherche) return;
+  recherche = true; $('busy').textContent = 'recherche d\'un modèle imprimable…'; $('busy').style.display = 'block';
+  const t0 = performance.now(); let meilleur = null, min = Infinity;
+  try {
+    for (let essai = 0; essai < 14 && performance.now() - t0 < 1500; essai++) {
+      await new Promise(r => setTimeout(r, 0));
+      const p = tirage(params);
+      const n = note(construire({...p, resolution: 'basse'}), p);
+      if (n < min) { min = n; meilleur = p; }
+      if (n < 0.5) break;
+    }
+  } catch (e) { console.error(e); }
+  recherche = false; $('busy').textContent = 'calcul…';
+  if (meilleur) { params = meilleur; majPanneau(); surChangement(); }
+}
+function muter() {
+  const r = Math.random;
+  for (const s of SCHEMA) {
+    if (s.fige) continue;
+    if (s.type === 'select') { if (r() < 0.08) params[s.k] = Object.keys(s.options)[Math.floor(r() * Object.keys(s.options).length)]; }
+    else if (s.type === 'check') { if (r() < 0.1) params[s.k] = !params[s.k]; }
+    else if (s.choix || s.k === 'colonnes') { if (r() < 0.15) params[s.k] = arrondirPas(params[s.k] + (r() < .5 ? -1 : 1), s); }
+    else if (params[s.k] !== 0 || r() < 0.12) params[s.k] = arrondirPas(params[s.k] + (r() - 0.5) * 0.16 * (s.max - s.min), s);
+  }
+  majPanneau(); surChangement();
+}
+
+/* ---------- Boucle de calcul ---------- */
+let planifie = false;
+function surChangement() {
+  ecrireHash();
+  if (planifie) return;
+  planifie = true; $('busy').style.display = 'block';
+  requestAnimationFrame(() => setTimeout(() => { planifie = false; calculer(); }, 0));
+}
+function calculer() {
+  const t0 = performance.now();
+  try { etat.resultat = construire(params); etat.erreur = null; etat.controle = null; }
+  catch (e) { etat.erreur = e; console.error(e); }
+  etat.ms = performance.now() - t0;
+  $('busy').style.display = recherche ? 'block' : 'none';
+  majScene(); majStatut();
+}
+
+/* ---------- Statut ---------- */
+function majStatut() {
+  const p = params, r = etat.resultat;
+  const chip = (cls, txt) => `<span class="chip"><span class="dot ${cls}"></span>${txt}</span>`;
+  if (etat.erreur) { $('status').innerHTML = `<span class="err">Erreur : ${etat.erreur.message || etat.erreur}</span>`; return; }
+  if (!r) return;
+  const h = [];
+  h.push(chip('ok', `${r.colonnes} colonnes${p.brins > 1 ? ` × ${p.brins} brins` : ''}`));
+  const pc = r.surplomb * 100;
+  h.push(chip(pc < 0.05 ? 'ok' : pc < 2 ? 'warn' : 'bad', pc < 0.05 ? `Aucun surplomb > ${p.angleMax}°` : `Surplomb : ${pc.toFixed(1)} % des parois (pire ${r.pireAngle.toFixed(0)}°)`));
+  h.push(r.pont <= p.pontMax ? chip('ok', `Pont maxi sous la barre du haut ${r.pont.toFixed(1)} mm`) : chip('warn', `Pont de ${r.pont.toFixed(1)} mm sous la barre du haut (> ${p.pontMax})`));
+  const o = r.ouverture * 100;
+  h.push(chip(o < 15 || o > 80 ? 'warn' : 'ok', `Ouverture vue de face ${o.toFixed(0)} %`));
+  if (p.creux) h.push(p.paroi >= p.minParoi ? chip(r.paroiEcrasee ? 'warn' : 'ok', r.paroiEcrasee ? 'Paroi trop épaisse pour la forme (rétrécie)' : `Parois ${p.paroi} mm`)
+                                            : chip('bad', `Parois ${p.paroi} mm < mini ${p.minParoi} mm`));
+  else h.push(chip('ok', 'Colonnes pleines'));
+  h.push(r.depasse > 0.01 ? chip('bad', `Dépasse du cadre de ${r.depasse.toFixed(1)} mm sur les côtés`) : chip('ok', `Encombrement ${p.cote}×${r.profondeurTotale.toFixed(0)}×${p.cote} mm`));
+  const nt = r.positions.length / 9;
+  if (etat.controle) h.push(etat.controle.etanche ? chip('ok', `Maillage étanche · ${nt.toLocaleString('fr')} triangles`) : chip('bad', `${etat.controle.aretesMauvaises} arêtes non appariées`));
+  else h.push(chip('', `${nt.toLocaleString('fr')} triangles (étanchéité vérifiée à l'export)`));
+  h.push(`<span class="chip" style="color:var(--muted)">${Math.round(etat.ms)} ms</span>`);
+  $('status').innerHTML = h.join('');
+}
+
+/* ---------- Scène 3D ---------- */
+const el3 = $('v3d');
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(window.devicePixelRatio || 1);
+el3.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x100d0a);
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 10000); camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0x2a1d12, 1.0));
+const soleil = new THREE.DirectionalLight(0xffffff, 1.5); soleil.position.set(0.7, -1.2, 1.4); scene.add(soleil);
+const contre = new THREE.DirectionalLight(0xffc27a, 0.6); contre.position.set(-0.5, 1, 0.3); scene.add(contre);
+// panneau lumineux derrière la fenêtre
+const ciel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: 0xffd28a}));
+ciel.rotation.x = Math.PI / 2; scene.add(ciel);
+const sol = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({color: 0x241c15, roughness: 1}));
+sol.position.z = -0.2; scene.add(sol);
+const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.7, metalness: 0.02, side: THREE.DoubleSide}));
+scene.add(mesh);
+let vueCourante = 'persp', tailleVue = null;
+
+function redim() {
+  const W = el3.clientWidth, H = el3.clientHeight; if (!W || !H) return;
+  renderer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix();
+}
+function placerCamera(v) {
+  vueCourante = v;
+  for (const [id, n] of [['vPersp', 'persp'], ['vFace', 'face'], ['vProfil', 'profil']]) $(id).classList.toggle('on', n === v);
+  const S = params.cote;
+  const dist = S * 0.68 / Math.tan(camera.fov * Math.PI / 360) / Math.min(1, camera.aspect);
+  const dir = v === 'face' ? new THREE.Vector3(0, -1, 0) : v === 'profil' ? new THREE.Vector3(1, -0.08, 0.05) : new THREE.Vector3(0.6, -1, 0.45);
+  controls.target.set(0, 0, S / 2);
+  camera.position.copy(controls.target).add(dir.normalize().multiplyScalar(dist));
+  ciel.visible = v === 'face';
+  tailleVue = S;
+}
+function majScene() {
+  redim();
+  if (!etat.resultat) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(etat.resultat.positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(etat.resultat.couleurs, 3));
+  geo.computeVertexNormals();
+  mesh.geometry.dispose(); mesh.geometry = geo;
+  const S = params.cote;
+  ciel.scale.set(S * 1.3, S * 1.3, 1); ciel.position.set(0, Math.max(params.profondeur, etat.resultat.profondeurTotale) / 2 + S * 0.5, S / 2);
+  sol.scale.set(S * 2, S * 2, 1);
+  if (tailleVue !== S) placerCamera(vueCourante);
+}
+(function boucle() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(boucle); })();
+
+/* ---------- Exports ---------- */
+function telecharger(contenu, type, nom) {
+  const url = URL.createObjectURL(new Blob([contenu], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function exporterSTL() {
+  if (!etat.resultat || etat.erreur) return;
+  $('busy').textContent = 'vérification du maillage…'; $('busy').style.display = 'block';
+  setTimeout(() => {
+    etat.controle = verifierEtanche(etat.resultat.positions);
+    $('busy').style.display = 'none'; $('busy').textContent = 'calcul…'; majStatut();
+    if (!etat.controle.etanche && !confirm(`Le maillage a ${etat.controle.aretesMauvaises} arête(s) non appariée(s). Exporter quand même ?`)) return;
+    const p = params;
+    telecharger(versSTL(etat.resultat.positions), 'model/stl', `moucharabieh_colonnes_${p.colonnes}x${p.brins}_${p.cotesBas}-${p.cotesHaut}cotes_t${p.torsion}_${p.cote}mm.stl`);
+  }, 30);
+}
+async function copierParams() {
+  try { await navigator.clipboard.writeText(JSON.stringify(params, null, 1)); $('btCopier').textContent = 'Copié ✓'; setTimeout(() => $('btCopier').textContent = 'Copier les paramètres', 1200); }
+  catch { prompt('Copiez ces paramètres :', JSON.stringify(params)); }
+}
+function collerParams() {
+  const txt = prompt('Collez ici les paramètres (JSON) :'); if (!txt) return;
+  try { params = normaliser(JSON.parse(txt)); majPanneau(); surChangement(); } catch (e) { alert('JSON invalide : ' + e.message); }
+}
+
+/* ---------- Démarrage ---------- */
+construirePanneau(); majPanneau();
+$('vPersp').onclick = () => placerCamera('persp'); $('vFace').onclick = () => placerCamera('face'); $('vProfil').onclick = () => placerCamera('profil');
+$('btTourner').onclick = () => { controls.autoRotate = !controls.autoRotate; $('btTourner').classList.toggle('on', controls.autoRotate); };
+$('btAlea').onclick = aleatoire; $('btMuter').onclick = muter;
+$('btReset').onclick = () => { params = {...DEFAUTS}; majPanneau(); surChangement(); };
+$('btSTL').onclick = exporterSTL; $('btCopier').onclick = copierParams; $('btColler').onclick = collerParams;
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'r') aleatoire(); else if (k === 'm') muter();
+  else if (k === '1') placerCamera('persp'); else if (k === '2') placerCamera('face'); else if (k === '3') placerCamera('profil');
+  else if (k === 't') $('btTourner').click();
+});
+new ResizeObserver(redim).observe($('stage'));
+calculer(); placerCamera('persp');
+
+window.colonnes3d = {get params() { return params; }, normaliser, construire, verifierEtanche, versSTL,
+  appliquer(p) { params = normaliser(p); majPanneau(); surChangement(); }};
+</script>
+</body>
+</html>

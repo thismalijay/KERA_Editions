@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Créer son projet · Kera Editions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@200;300;400&family=Josefin+Sans:wght@200;300&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Bandeau ---------- */
+  .bandeau{position:relative;height:clamp(260px,44vw,620px);background:var(--sable);overflow:hidden}
+  .bandeau canvas{position:absolute;inset:0;width:100%;height:100%}
+  .bandeau .fleche{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:46px;stroke:var(--encre);stroke-width:1.4;fill:none;opacity:.85}
+  .bandeau .g{left:4vw} .bandeau .d{right:4vw}
+  .bandeau .points{position:absolute;bottom:42px;left:50%;transform:translateX(-50%);display:flex;gap:11px}
+  .bandeau .points span{width:12px;height:12px;border-radius:50%;background:#4b4743;opacity:.8}
+  .bandeau .points span.on{background:#000;opacity:1}
+
+  /* ---------- Introduction ---------- */
+  .intro{padding:90px 11.5vw 40px;display:grid;grid-template-columns:1fr 1.25fr;gap:6vw;align-items:end}
+  .surtitre{font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:var(--cuivre);font-weight:400}
+  h1{font-weight:200;font-size:clamp(38px,4.4vw,64px);margin:14px 0 0;letter-spacing:.01em}
+  .intro p{font-size:18px;line-height:1.7;color:var(--gris);margin:0;max-width:620px}
+  .etapes{display:flex;gap:40px;margin-top:26px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--encre)}
+  .etapes span b{color:var(--cuivre);font-weight:400;margin-right:8px}
+
+  /* ---------- Banque de formes ---------- */
+  .section{padding:50px 11.5vw}
+  .section h2{font-weight:300;font-size:28px;margin:0 0 6px}
+  .section .sous{color:var(--gris);font-size:16px;margin:0 0 30px}
+  .banque{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+  .famille{text-align:left;border:1px solid var(--ligne);padding:14px 14px 18px;transition:border-color .25s, background .25s}
+  .famille:hover{border-color:#cdbfae}
+  .famille.on{border-color:var(--encre);background:var(--sable)}
+  .famille canvas{display:block;width:100%;aspect-ratio:1;background:var(--sable);margin-bottom:14px}
+  .famille.tout .vignettes{display:grid;grid-template-columns:1fr 1fr;gap:4px;aspect-ratio:1;margin-bottom:14px}
+  .famille.tout .vignettes canvas{margin:0;aspect-ratio:auto;height:100%}
+  .famille strong{display:block;font-weight:400;font-size:17px}
+  .famille small{display:block;color:var(--gris);font-size:13.5px;line-height:1.5;margin-top:4px}
+
+  /* ---------- Mosaïque des possibilités ---------- */
+  .mosaique{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-flow:dense;gap:14px}
+  .tuile{position:relative;background:var(--sable);overflow:hidden;aspect-ratio:1}
+  .tuile.grande{grid-column:span 2;grid-row:span 2}
+  .tuile canvas{width:100%;height:100%;display:block;transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+  .tuile:hover canvas{transform:scale(1.035)}
+  .tuile .legende{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;display:flex;justify-content:space-between;
+    font-size:13px;letter-spacing:.06em;background:linear-gradient(transparent,rgba(255,255,255,.92) 45%);opacity:0;transform:translateY(6px);transition:.35s}
+  .tuile:hover .legende{opacity:1;transform:none}
+  .tuile .legende em{font-style:normal;color:var(--cuivre)}
+  .plus{display:block;margin:44px auto 0;font-size:16px;letter-spacing:.12em;text-transform:uppercase;padding:14px 34px;border:1px solid var(--encre)}
+  .plus:hover{background:var(--encre);color:#fff}
+  footer{padding:80px 11.5vw 60px;color:var(--gris);font-size:14px;display:flex;justify-content:space-between;border-top:1px solid var(--ligne);margin-top:80px}
+
+  /* ---------- Éditeur (planche) ---------- */
+  .editeur{position:fixed;inset:0;background:#d5d5d2;display:flex;align-items:center;justify-content:center;z-index:10;
+    opacity:0;pointer-events:none;transition:opacity .45s}
+  .editeur.ouvert{opacity:1;pointer-events:auto}
+  .planche{position:relative;width:min(96vw,1500px);height:min(92vh,960px);background:var(--feuille);font-family:var(--mono);
+    font-size:10.5px;line-height:1.35;letter-spacing:.02em;text-transform:uppercase;color:#111;
+    transform:translateY(18px);transition:transform .6s cubic-bezier(.2,.7,.2,1);box-shadow:0 30px 80px rgba(0,0,0,.12)}
+  .editeur.ouvert .planche{transform:none}
+  .coin{position:absolute;display:flex;gap:26px;align-items:flex-start}
+  .coin button,.coin a{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.02em}
+  .coin button:hover,.coin a:hover,.actions button:hover,.actions a:hover{text-decoration:underline;text-underline-offset:3px}
+  .hg{top:14px;left:16px} .hc{top:14px;left:50%;transform:translateX(-50%)} .hd{top:14px;right:16px}
+  .bg{bottom:14px;left:16px} .bc{bottom:14px;left:38%} .bd{bottom:14px;right:16px;align-items:flex-end}
+  .bd .texte{margin-right:90px;text-align:left}
+  .titreSel{position:absolute;left:calc(var(--xSel) * 1px);top:calc(var(--ySel) * 1px - 74px);white-space:pre}
+
+  .bande{position:absolute;left:0;right:0;top:15%;height:var(--hBande);display:flex;align-items:center;gap:9px;padding:0 3.2%;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)}
+  .bande .v{flex:none;width:var(--petit);height:var(--petit);background:#e4e2dc;position:relative;cursor:pointer;transition:filter .3s}
+  .bande .v canvas{width:100%;height:100%;display:block}
+  .bande .v:hover{filter:brightness(.94)}
+  .bande .v.sel{width:var(--grand);height:var(--grand);cursor:default;margin:0 14px;
+    transform:perspective(1400px) rotateY(-7deg) rotateZ(-.6deg);box-shadow:0 18px 30px rgba(0,0,0,.08)}
+  .bande .v.sel:hover{filter:none}
+  .bande .v .n{position:absolute;left:0;bottom:-16px;font-size:9.5px;color:#555;opacity:0;transition:opacity .2s}
+  .bande .v:hover .n{opacity:1}
+  .bande .v.calcul::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 8px,rgba(255,255,255,.35) 8px 16px);animation:defile 1s linear infinite}
+  @keyframes defile{to{background-position:16px 0}}
+
+  .reglages{position:absolute;left:16px;right:16px;bottom:64px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px 34px}
+  .reglage label{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .reglage label span:last-child{color:#666}
+  .reglage input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:13px;background:transparent;margin:0;cursor:pointer}
+  .reglage input[type=range]::-webkit-slider-runnable-track{height:1px;background:#111}
+  .reglage input[type=range]::-moz-range-track{height:1px;background:#111}
+  .reglage input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:9px;border-radius:50%;background:#111;margin-top:-4px}
+  .reglage input[type=range]::-moz-range-thumb{width:9px;height:9px;border:0;border-radius:50%;background:#111}
+  .reglage .choix{display:flex;flex-wrap:wrap;gap:4px 12px}
+  .reglage .choix button{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;color:#888}
+  .reglage .choix button.on{color:#111;text-decoration:underline;text-underline-offset:3px}
+  .actions{position:absolute;left:16px;bottom:44px;display:flex;gap:26px}
+  .actions button,.actions a{font-family:var(--mono);font-size:10.5px;text-transform:uppercase}
+  .etat{color:#777}
+
+  @media (max-width:1100px){
+    .site{padding:24px 5vw;flex-wrap:wrap;gap:18px} nav.menu{gap:22px;font-size:16px;flex-wrap:wrap}
+    .intro{grid-template-columns:1fr;padding:60px 5vw 30px} .section{padding:40px 5vw}
+    .banque{grid-template-columns:repeat(3,1fr)} .mosaique{grid-template-columns:repeat(3,1fr)}
+    .reglages{grid-template-columns:repeat(2,1fr)}
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script src="moteur.js"></script>
+<script src="kera.js"></script>
+<link rel="stylesheet" href="kera.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+<header class="site">
+  <a class="logo" href="#" aria-label="Kera Editions"><b>KERA</b><i>EDITIONS</i></a>
+  <nav class="menu">
+    <a href="#">Accueil</a>
+    <a href="#">Maison Kéra</a>
+    <a href="#">Edition</a>
+    <a href="projet.html" class="actif">Créer son projet</a>
+    <a href="#">Contact</a>
+    <a href="#" aria-label="Panier"><svg viewBox="0 0 26 30"><path d="M3 9h20l-1.2 19H4.2z"/><path d="M8.5 11V6.5a4.5 4.5 0 0 1 9 0V11"/></svg></a>
+  </nav>
+</header>
+
+<section class="bandeau">
+  <canvas id="bandeau"></canvas>
+  <svg class="fleche g" viewBox="0 0 34 46" id="bandeauG"><path d="M26 3 8 23l18 20"/></svg>
+  <svg class="fleche d" viewBox="0 0 34 46" id="bandeauD"><path d="M8 3l18 20L8 43"/></svg>
+  <div class="points" id="points"></div>
+</section>
+
+<section class="intro">
+  <div>
+    <div class="surtitre">Sur mesure</div>
+    <h1>Créer son projet</h1>
+  </div>
+  <div>
+    <p>Moucharabiehs, claustras et paravents en céramique imprimée. Choisissez une famille de formes,
+      parcourez les possibilités, puis ajustez la pièce qui vous parle : densité, rythme, épaisseur de matière.
+      Chaque dessin est unique et prêt à être fabriqué.</p>
+    <div class="etapes"><span><b>01</b>Choisir une forme</span><span><b>02</b>Explorer</span><span><b>03</b>Ajuster</span></div>
+  </div>
+</section>
+
+<section class="section">
+  <h2>Banque de formes</h2>
+  <p class="sous">Cinq familles de dessins, chacune infinie.</p>
+  <div class="banque" id="banque"></div>
+</section>
+
+<section class="section">
+  <h2 id="titreMosaique">Toutes les possibilités</h2>
+  <p class="sous">Cliquez sur une pièce pour l'ouvrir et la modifier.</p>
+  <div class="mosaique" id="mosaique"></div>
+  <button class="plus" id="plus">Afficher d'autres possibilités</button>
+</section>
+
+<footer><span>Kera Editions · céramique imprimée</span><span>Chaque pièce est dessinée pour vous</span></footer>
+
+<!-- Éditeur : planche à la manière d'un book de studio -->
+<div class="editeur" id="editeur" aria-hidden="true">
+  <div class="planche" id="planche">
+    <div class="coin hg">Kera Editions</div>
+    <div class="coin hc"><button data-fermer>(Retour)</button></div>
+    <div class="coin hd"><button id="eVarier">Varier</button><button id="eAlea">Aléatoire</button><a id="eAtelier">Affiner dans l'atelier →</a></div>
+    <div class="titreSel" id="titreSel"></div>
+    <div class="bande" id="bande"></div>
+    <div class="reglages" id="reglages"></div>
+    <div class="actions"><button id="eSTL">(Télécharger STL)</button><button id="eSVG">(Télécharger SVG)</button><span class="etat" id="eEtat"></span></div>
+    <div class="coin bg">Kera Editions</div>
+    <div class="coin bc"><button data-fermer>(Retour)</button></div>
+    <div class="coin bd"><div class="texte" id="eTexte"></div><button id="eDevis">Demander un devis</button><a href="#" >Index</a></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+window.THREE = THREE;                 // pour extruder() (export STL)
+
+const $ = id => document.getElementById(id);
+
+/* file de calcul : une pièce à la fois, sans bloquer la page */
+const file = [];
+let enCours = false;
+function planifier(tache, urgent) { urgent ? file.unshift(tache) : file.push(tache); if (!enCours) suivant(); }
+function suivant() {
+  const t = file.shift();
+  if (!t) { enCours = false; return; }
+  enCours = true;
+  setTimeout(() => {
+    if (!t.annule) { try { t.fn(); } catch (e) { console.error(e); } }
+    suivant();
+  }, 0);
+}
+function rendreDans(canvas, p, opts, urgent) {
+  const tache = {fn: () => { if (canvas.isConnected) dessinerArgile(canvas, p, calculer(p), opts); opts?.fin?.(); }};
+  planifier(tache, urgent);
+  return tache;
+}
+
+/* ====================================================================
+   BANDEAU : pièces en grand, comme les photos de la maison
+   ==================================================================== */
+const bandeauPieces = [tirer('vagues', 4), tirer('mosaique', 9), tirer('vegetal', 3), tirer('organique', 12)].map(p => ({...p, cote: 150}));
+let iBandeau = 0;
+function majBandeau() {
+  const p = bandeauPieces[iBandeau];
+  $('points').innerHTML = bandeauPieces.map((_, i) => `<span class="${i === iBandeau ? 'on' : ''}"></span>`).join('');
+  rendreDans($('bandeau'), p, {marge: -0.55, fond1: '#efe9e0', fond2: '#e2d9cc'}, true);
+}
+$('bandeauG').onclick = () => { iBandeau = (iBandeau + bandeauPieces.length - 1) % bandeauPieces.length; majBandeau(); };
+$('bandeauD').onclick = () => { iBandeau = (iBandeau + 1) % bandeauPieces.length; majBandeau(); };
+$('bandeauG').style.cursor = $('bandeauD').style.cursor = 'pointer';
+
+/* ====================================================================
+   BANQUE ET MOSAÏQUE
+   ==================================================================== */
+let filtre = null, numero = 0, compteur = 0;
+const pieces = [];       // {p, n}
+function construireBanque() {
+  const b = $('banque');
+  const tout = document.createElement('button'); tout.className = 'famille tout on';
+  tout.innerHTML = `<div class="vignettes">${'<canvas></canvas>'.repeat(4)}</div><strong>Toutes les formes</strong><small>Le meilleur de chaque famille.</small>`;
+  tout.onclick = () => choisirFamille(null, tout);
+  b.appendChild(tout);
+  tout.querySelectorAll('canvas').forEach((c, i) => rendreDans(c, tirer(FAMILLES[i + 1].style, 21 + i), {marge: 0.08}));
+  for (const f of FAMILLES) {
+    const el = document.createElement('button'); el.className = 'famille';
+    el.innerHTML = `<canvas></canvas><strong>${f.nom}</strong><small>${f.texte}</small>`;
+    el.onclick = () => choisirFamille(f.style, el);
+    b.appendChild(el);
+    rendreDans(el.querySelector('canvas'), tirer(f.style, 7), {marge: 0.08});
+  }
+}
+function choisirFamille(style, el) {
+  filtre = style;
+  document.querySelectorAll('.famille').forEach(x => x.classList.toggle('on', x === el));
+  $('titreMosaique').textContent = style ? famille(style).nom + ' : possibilités' : 'Toutes les possibilités';
+  file.forEach(t => { if (t.mosaique) t.annule = true; });
+  $('mosaique').innerHTML = ''; pieces.length = 0; compteur = 0;
+  ajouter(20);
+  $('mosaique').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function ajouter(n) {
+  for (let i = 0; i < n; i++) {
+    const style = filtre || FAMILLES[compteur % FAMILLES.length].style;
+    const p = tirer(style, 100 + numero * 7 + (filtre ? 3 : 0)); numero++; compteur++;
+    const piece = {p, n: numero}; pieces.push(piece);
+    const t = document.createElement('div');
+    t.className = 'tuile' + (compteur % 7 === 1 && compteur > 1 ? ' grande' : '');
+    t.innerHTML = `<canvas></canvas><div class="legende"><span>${famille(style).nom}</span><em>N° ${String(numero).padStart(3, '0')}</em></div>`;
+    t.onclick = () => ouvrir(piece);
+    $('mosaique').appendChild(t);
+    const tache = rendreDans(t.querySelector('canvas'), p, {marge: 0.09});
+    tache.mosaique = true;
+  }
+}
+$('plus').onclick = () => ajouter(15);
+
+/* ====================================================================
+   ÉDITEUR
+   ==================================================================== */
+const ed = {courant: null, avant: [], apres: [], n: 0, graine: 1, minut: null, tachesBande: []};
+function ouvrir(piece) {
+  ed.courant = piece.p; ed.n = piece.n; ed.avant = []; ed.graine = piece.n * 13;
+  ed.apres = nouvellesVariantes();
+  $('editeur').classList.add('ouvert'); $('editeur').setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+  construireReglages(); majBande();
+}
+function fermer() {
+  $('editeur').classList.remove('ouvert'); $('editeur').setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+}
+document.querySelectorAll('[data-fermer]').forEach(b => b.onclick = fermer);
+window.addEventListener('keydown', e => {
+  if (!$('editeur').classList.contains('ouvert')) return;
+  if (e.key === 'Escape') fermer();
+  if (e.target.matches('input')) return;
+  if (e.key === 'ArrowRight' && ed.apres.length) choisirVariante(0);
+  if (e.key === 'ArrowLeft' && ed.avant.length) revenir(ed.avant.length - 1);
+});
+const nouvellesVariantes = () => Array.from({length: 9}, (_, i) => varier(ed.courant, ed.graine * 31 + i, i < 4 ? 0.18 : 0.35));
+
+function choisirVariante(i) {
+  ed.avant.push(ed.courant); if (ed.avant.length > 3) ed.avant.shift();
+  ed.courant = ed.apres[i]; ed.graine++;
+  ed.apres = nouvellesVariantes();
+  construireReglages(); majBande();
+}
+function revenir(i) {
+  const p = ed.avant[i]; ed.avant = ed.avant.slice(0, i);
+  ed.courant = p; ed.graine++; ed.apres = nouvellesVariantes();
+  construireReglages(); majBande();
+}
+
+function mesures() {
+  const pl = $('planche'), W = pl.clientWidth, H = pl.clientHeight;
+  const grand = Math.round(Math.min(H * 0.42, W * 0.24)), petit = Math.round(grand * 0.36);
+  pl.style.setProperty('--grand', grand + 'px'); pl.style.setProperty('--petit', petit + 'px');
+  pl.style.setProperty('--hBande', grand + 'px');
+}
+function majBande() {
+  mesures();
+  ed.tachesBande.forEach(t => t.annule = true); ed.tachesBande = [];
+  const bande = $('bande'); bande.innerHTML = '';
+  const elems = [];
+  const vignette = (p, role, i) => {
+    const v = document.createElement('div'); v.className = 'v calcul' + (role === 'sel' ? ' sel' : '');
+    v.innerHTML = `<canvas></canvas><span class="n">${role === 'avant' ? '← Revenir' : role === 'apres' ? 'Variante ' + String(i + 1).padStart(2, '0') : ''}</span>`;
+    if (role === 'avant') v.onclick = () => revenir(i);
+    if (role === 'apres') v.onclick = () => choisirVariante(i);
+    bande.appendChild(v); elems.push([v, p, role]);
+    return v;
+  };
+  // deux pièces fantômes à gauche pour garder la composition de la planche
+  for (let i = ed.avant.length; i < 2; i++) { const f = document.createElement('div'); f.className = 'v'; f.style.visibility = 'hidden'; bande.appendChild(f); }
+  ed.avant.slice(-2).forEach((p, j) => vignette(p, 'avant', ed.avant.length - Math.min(2, ed.avant.length) + j));
+  const sel = vignette(ed.courant, 'sel');
+  ed.apres.forEach((p, i) => vignette(p, 'apres', i));
+  // la pièce choisie d'abord, puis la bande de gauche à droite
+  const ordre = [elems.find(e => e[2] === 'sel'), ...elems.filter(e => e[2] !== 'sel')];
+  for (const [v, p, role] of ordre) {
+    const t = rendreDans(v.querySelector('canvas'), p, {marge: role === 'sel' ? 0.04 : 0.06, fond1: '#ecebe6', fond2: '#e2e0da', fin: () => v.classList.remove('calcul')}, role === 'sel');
+    ed.tachesBande.push(t);
+  }
+  requestAnimationFrame(() => {
+    const r = sel.getBoundingClientRect(), rp = $('planche').getBoundingClientRect();
+    $('planche').style.setProperty('--xSel', Math.round(r.left - rp.left));
+    $('planche').style.setProperty('--ySel', Math.round(r.top - rp.top));
+  });
+  majTextes();
+}
+function majTextes() {
+  const f = famille(ed.courant.style), num = String(ed.n).padStart(2, '0');
+  $('titreSel').textContent = `(${num})\n\n${f.nom}, pièce n° ${num},\nvariante ${String(ed.graine % 100).padStart(2, '0')}, © ${new Date().getFullYear()} Kera`;
+  $('eTexte').textContent = `${f.nom} · ${ed.courant.cote} × ${ed.courant.cote} mm\nmatière ${ed.courant.brin} mm, cadre ${ed.courant.cadre} mm`;
+  $('eTexte').style.whiteSpace = 'pre';
+  $('eAtelier').href = 'index.html#p=' + encodeURIComponent(JSON.stringify(ed.courant));
+  $('eEtat').textContent = '';
+}
+
+function construireReglages() {
+  const zone = $('reglages'); zone.innerHTML = '';
+  for (const s of reglagesDe(ed.courant.style)) {
+    const d = document.createElement('div'); d.className = 'reglage';
+    const lib = (LIBELLES[s.k] || s.label);
+    if (s.type === 'select') {
+      d.innerHTML = `<label><span>${lib}</span></label><div class="choix"></div>`;
+      for (const [v, t] of Object.entries(s.options)) {
+        const b = document.createElement('button'); b.textContent = v; b.title = t; b.className = ed.courant[s.k] === v ? 'on' : '';
+        b.onclick = () => { ed.courant = normaliser({...ed.courant, [s.k]: v}); construireReglages(); apresReglage(true); };
+        d.querySelector('.choix').appendChild(b);
+      }
+    } else {
+      d.innerHTML = `<label><span>${lib}</span><span>(${ed.courant[s.k]})</span></label><input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${ed.courant[s.k]}">`;
+      const inp = d.querySelector('input'), val = d.querySelector('label span:last-child');
+      inp.oninput = () => { ed.courant = normaliser({...ed.courant, [s.k]: +inp.value}); val.textContent = `(${ed.courant[s.k]})`; apresReglage(false); };
+      inp.onchange = () => apresReglage(true);
+    }
+    zone.appendChild(d);
+  }
+}
+/* réglage : la grande pièce suit tout de suite, la bande de variantes après une pause */
+let tacheSel = null;
+function apresReglage(fini) {
+  const v = $('bande').querySelector('.v.sel');
+  if (tacheSel) tacheSel.annule = true;
+  v.classList.add('calcul');
+  tacheSel = rendreDans(v.querySelector('canvas'), ed.courant, {marge: 0.04, fond1: '#ecebe6', fond2: '#e2e0da', fin: () => v.classList.remove('calcul')}, true);
+  majTextes();
+  clearTimeout(ed.minut);
+  if (fini) ed.minut = setTimeout(() => { ed.graine++; ed.apres = nouvellesVariantes(); majBande(); }, 700);
+}
+$('eVarier').onclick = () => { ed.graine += 7; ed.apres = nouvellesVariantes(); majBande(); };
+$('eAlea').onclick = () => { ed.avant.push(ed.courant); if (ed.avant.length > 3) ed.avant.shift(); ed.courant = tirer(ed.courant.style, Date.now() % 100000); ed.apres = nouvellesVariantes(); construireReglages(); majBande(); };
+
+function telecharger(contenu, type, nom) {
+  const url = URL.createObjectURL(new Blob([contenu], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const nomPiece = ext => `kera_${ed.courant.style}_n${String(ed.n).padStart(3, '0')}_${ed.courant.cote}mm.${ext}`;
+$('eSTL').onclick = () => {
+  $('eEtat').textContent = 'calcul du volume…';
+  setTimeout(() => {
+    const m = extruder(calculer(ed.courant).pieces, ed.courant);
+    telecharger(versSTL(m), 'model/stl', nomPiece('stl'));
+    $('eEtat').textContent = verifierEtanche(m).etanche ? 'STL prêt · maillage étanche' : 'STL prêt · à vérifier';
+  }, 20);
+};
+$('eSVG').onclick = () => telecharger(versSVG(calculer(ed.courant).pieces, ed.courant), 'image/svg+xml', nomPiece('svg'));
+$('eDevis').onclick = () => {
+  const lien = new URL('index.html#p=' + encodeURIComponent(JSON.stringify(ed.courant)), location.href).href;
+  navigator.clipboard?.writeText(lien).then(() => { $('eEtat').textContent = 'Lien de la pièce copié : joignez-le à votre demande'; }, () => {});
+};
+window.addEventListener('resize', () => { if ($('editeur').classList.contains('ouvert')) majBande(); });
+
+/* ====================================================================
+   DÉMARRAGE
+   ==================================================================== */
+majBandeau();
+construireBanque();
+ajouter(20);
+window.kera = {tirer, varier, calculer, ouvrir: n => ouvrir(pieces[n]), pieces, file};
+</script>
+</body>
+</html>

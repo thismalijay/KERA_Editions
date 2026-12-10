@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Édition · Pièces et espaces en céramique · Kera Editions</title>
+<link rel="stylesheet" href="kera.css">
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script src="moteur.js"></script>
+<script src="kera.js"></script>
+</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu</a>
+<header data-page="edition"></header>
+
+<main id="contenu">
+  <canvas class="image-pleine" id="image" role="img" aria-label="Pièce ajourée en céramique, vue de près"></canvas>
+
+  <section class="texte">
+    <p class="surtitre">Edition</p>
+    <h1 style="font-weight:500;font-size:clamp(32px,3.6vw,50px);margin:12px 0 30px">De la pièce unique au lieu tout entier</h1>
+    <p>Une pièce signature, une collection pour un hôtel, un claustra pour un restaurant ou une maison, les murs d'une boutique, l'accueil de bureaux : chaque projet
+      part d'un lieu et d'une intention. Nous les traduisons en céramique, avec la liberté que permet l'impression 3D.</p>
+    <div class="colonnes" style="margin-top:34px">
+      <div><p class="numero">01</p><h3>Conseil</h3><p>Nous adaptons le projet à la matière et au lieu : épaisseurs, retraits, fixations, usage intérieur ou extérieur.</p></div>
+      <div><p class="numero">02</p><h3>Conception numérique</h3><p>L'idée devient un modèle précis, visualisé dans l'espace avant d'exister : forme, motifs, dimensions.</p></div>
+      <div><p class="numero">03</p><h3>Impression</h3><p>La pièce est imprimée couche après couche, sans moule, de la pièce unique à la petite série.</p></div>
+    </div>
+  </section>
+
+  <section class="texte" style="padding-top:0">
+    <h2>Ce que nous éditons</h2>
+    <ul class="etiquettes"><li>Claustras et cloisons</li><li>Murs et parements</li><li>Luminaires</li><li>Colonnes et assises</li><li>Pièces signature</li><li>Éditions limitées</li></ul>
+    <h3 style="margin-top:34px">Matières</h3>
+    <ul class="etiquettes"><li>Grès</li><li>Terre cuite</li><li>Vitreous</li><li>Faïence</li><li>Béton</li></ul>
+  </section>
+
+  <section class="texte" style="padding-top:0">
+    <h2>L'idée prend forme</h2>
+    <p>Après l'impression, chaque pièce suit un cycle maîtrisé de séchage, de cuisson et de finitions, réglé pour sa
+      stabilité, la qualité de sa surface et la fidélité au dessin.</p>
+    <p>La finition révèle la matière et prolonge l'intention :</p>
+    <ul class="etiquettes"><li>Lissée, au toucher doux</li><li>Brute, couches visibles</li><li>Émaillée, couleur et profondeur</li><li>Engobée, nuances d'argile colorée</li></ul>
+    <p>Ces finitions se combinent pour donner à chaque lieu sa propre écriture.</p>
+    <p class="chute">La précision du procédé révèle la singularité de chaque lieu.</p>
+    <p style="margin-top:30px"><a class="bouton" href="creer-son-projet.html">Créer votre projet →</a></p>
+  </section>
+</main>
+
+<footer class="pied"></footer>
+<script src="site.js"></script>
+<script>rendreDans(document.getElementById('image'), tirer('mosaique', 14), {marge: -0.8, fond1: '#efe9e0', fond2: '#e2d9cc'});</script>
+</body>
+</html>
