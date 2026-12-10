@@ -90,6 +90,15 @@
   .pinceaux button{display:flex;align-items:center;gap:8px;padding:5px 10px 5px 5px}
   .pinceaux canvas,.pinceaux .plein{width:28px;height:28px;display:block;border:1px solid #0002;background:var(--sable)}
   .pinceaux .ajout{padding:6px 11px;border-style:dashed}
+  .fonctions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .fonctions button{border:1px solid var(--ligne);background:#fff;padding:9px 6px 8px;font:13px/1.2 Outfit,sans-serif;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;color:inherit}
+  .fonctions button:hover{border-color:#cdbfae}
+  .fonctions button[aria-pressed=true]{border-color:var(--encre);box-shadow:inset 0 0 0 1px var(--encre)}
+  .fonctions svg{width:26px;height:26px;display:block}
+  .fonctions small{font-size:11.5px;color:var(--gris);line-height:1.25}
+  .note-fn{font-size:13.5px;margin:4px 0 12px;padding:9px 11px;background:var(--sable);border-left:3px solid var(--cuivre)}
+  .puces button:disabled{opacity:.4;cursor:not-allowed}
+  .statut .point.frais{background:#5b8fa3} .statut .point.lum{background:#e0a040}
   .banque{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0 6px}
   .banque button{aspect-ratio:1;border:1px solid var(--ligne);padding:0;overflow:hidden;background:#fff}
   .banque button[aria-pressed=true]{outline:2px solid var(--encre);outline-offset:1px}
@@ -156,6 +165,7 @@
       <button id="vMur" aria-pressed="false">Le claustra</button><button id="vPersp" aria-pressed="true">L'espace</button><button id="vPlan" class="cache-mobile" aria-pressed="false">Plan</button>
     </div>
     <button class="bouton leger cache-mobile" id="btTourner" aria-pressed="false">Tourner autour</button>
+    <button class="bouton leger" id="btNuit" aria-pressed="false" title="Voir le lieu de nuit, LED allumées">☾<span class="cache-mobile"> Nuit</span></button>
     <span class="sep"></span>
     <button class="bouton leger" id="btAnnuler" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶<span class="cache-mobile"> Annuler</span></button>
     <button class="bouton leger" id="btRetablir" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">↷<span class="cache-mobile"> Rétablir</span></button>
@@ -186,8 +196,28 @@ const hasard = () => 1 + Math.floor(Math.random() * 99999);
 /* ====================================================================
    RÉGLAGES (longueurs en mètres)
    ==================================================================== */
-const MATIERES = {gres: ['Grès clair', 0xd9ccb7], blanc: ['Faïence blanche', 0xf3f0ea], terre: ['Terre cuite', 0xb87c55],
-  celadon: ['Céladon', 0xa3b298], anthracite: ['Anthracite', 0x55504a]};
+// [nom, couleur, poreuse] : seule une terre poreuse non émaillée laisse l'eau migrer (fonction Fraîcheur)
+// (liste provisoire : à remplacer par les matières réelles de Kera)
+const MATIERES = {gres: ['Grès clair', 0xd9ccb7, false], blanc: ['Faïence blanche', 0xf3f0ea, false], biscuit: ['Biscuit blanc poreux', 0xe9e1d3, true],
+  terre: ['Terre cuite poreuse', 0xb87c55, true], celadon: ['Céladon', 0xa3b298, false], anthracite: ['Anthracite', 0x55504a, false]};
+const poreuse = k => !!MATIERES[k]?.[2];
+/* Ce que fait une zone. Valeurs provisoires (épaisseur LED) : à confirmer par Kera. */
+const EP_LUM = 0.06;
+const ICONES = {
+  0: '<path d="M3 21h20M6 21V7M11 21V4M16 21V7M21 21V10" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="20" cy="5" r="2.4" fill="#c9a24a"/>',
+  1: '<path d="M13 3C17 9 19 12 19 15.5A6 6 0 1 1 7 15.5C7 12 9 9 13 3Z" fill="#5b8fa3"/><path d="M10 16a3 3 0 0 0 3 3" stroke="#fff" stroke-width="1.4" fill="none"/>',
+  2: '<circle cx="13" cy="13" r="4.5" fill="#e0a040"/><path d="M13 2v4M13 20v4M2 13h4M20 13h4M5.2 5.2l2.8 2.8M18 18l2.8 2.8M5.2 20.8L8 18M18 8l2.8-2.8" stroke="#e0a040" stroke-width="1.6"/>'};
+const FONCTIONS = [
+  {nom: 'Ombrage', court: 'filtre et abrite', desc: 'Filtrer la lumière, préserver une vue, structurer l\'espace.', note: ''},
+  {nom: 'Fraîcheur', court: 'rafraîchit l\'air', desc: 'L\'eau migre par capillarité dans la céramique et rafraîchit l\'air en s\'évaporant.',
+    note: 'Terre poreuse non émaillée, petit réservoir en haut de la zone. Plus efficace près d\'une entrée d\'air. À prévoir : une arrivée d\'eau.'},
+  {nom: 'Lumière', court: 'éclaire et projette', desc: 'Des LED intégrées font briller la pièce et projettent son motif en ombres sur les murs.',
+    note: `Épaisseur d'au moins ${EP_LUM * 100} cm pour loger les LED. À prévoir : une alimentation électrique.`}];
+const fnZone = (d, i) => d.fn?.[i] | 0;
+const matZone = (o, i) => o.decoupe.mt?.[i] || o.matiere;
+// deux zones voisines sont séparées par un cadre plein si leur motif, leur fonction ou leur matière diffèrent
+const differentes = (d, a, b) => d.cases[a] !== d.cases[b] || fnZone(d, a) !== fnZone(d, b) || (d.mt?.[a] || '') !== (d.mt?.[b] || '');
+const aDesFonctions = o => o.decoupe.fn.some(Boolean) || o.decoupe.mt.some(Boolean);
 const SIL_NOMS = {droit: 'Droit', arche: 'Arche', ogive: 'Ogive', pignon: 'Pignon', rond: 'Hublot', vague: 'Vague', escalier: 'Gradins', pente: 'Pente', dune: 'Dune'};
 const nomFamille = s => FAMILLES.find(f => f.style === s)?.nom || s;
 const nomCourt = s => FAMILLES.find(f => f.style === s)?.court || nomFamille(s);
@@ -291,14 +321,16 @@ function indexCellule(d, u, v) { return d.cy.filter(c => c <= v).length * (d.cx.
 function remapper(ancien, d) {           // chaque nouvelle zone reprend la valeur de l'ancienne zone qui contenait son centre
   const us = [0, ...d.cx, 1], vs = [0, ...d.cy, 1], cases = [];
   for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < us.length - 1; i++)
-    cases.push(ancien.cases[indexCellule(ancien, (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)] ?? 0);
-  d.cases = cases;
+    cases.push(indexCellule(ancien, (us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2));
+  d.cases = cases.map(k => ancien.cases[k] ?? 0); d.fn = cases.map(k => ancien.fn?.[k] | 0); d.mt = cases.map(k => ancien.mt?.[k] || '');
 }
 function normaliserDecoupe(d, nm) {
   const coupes = a => [...new Set((Array.isArray(a) ? a : []).map(Number).filter(v => v > 0.01 && v < 0.99).map(v => +v.toFixed(4)))].sort((x, y) => x - y).slice(0, 8);
   const r = {cx: coupes(d?.cx), cy: coupes(d?.cy), cadre: Math.min(CADRE.max, Math.max(0, Number.isFinite(+d?.cadre) ? +d.cadre : CADRE.def))};
   const n = nCellules(r), defaut = nm ? 1 : 0;
   r.cases = Array.isArray(d?.cases) && d.cases.length === n ? d.cases.map(v => (v | 0) >= 0 && (v | 0) <= nm ? v | 0 : defaut) : Array(n).fill(defaut);
+  r.fn = Array.isArray(d?.fn) && d.fn.length === n ? d.fn.map(v => (v | 0) >= 0 && (v | 0) < FONCTIONS.length ? v | 0 : 0) : Array(n).fill(0);
+  r.mt = Array.isArray(d?.mt) && d.mt.length === n ? d.mt.map(v => v in MATIERES ? v : '') : Array(n).fill('');
   return r;
 }
 /* ====================================================================
@@ -322,10 +354,17 @@ function normaliserObjet(o) {
   for (const k of ['ajour', 'motif', 'module', 'graine']) delete r[k];
   r.motifs = r.motifs.filter(motifValide).slice(0, 6).map(m => ({p: normaliser(m.p), zoom: arrondir(+m.zoom || ZOOM.def, ZOOM)}));
   r.decoupe = normaliserDecoupe(r.decoupe, r.motifs.length);
+  regles(r);
   r.id = r.id || Math.random().toString(36).slice(2, 9);
   return r;
 }
 
+/* Règles de fabrication : une zone Fraîcheur est toujours en terre poreuse */
+function regles(o) {
+  const d = o.decoupe;
+  d.fn.forEach((f, i) => { if (f === 1 && !poreuse(matZone(o, i))) d.mt[i] = o.matiere === 'blanc' ? 'biscuit' : 'terre'; });
+  d.mt = d.mt.map(m => m === o.matiere ? '' : m);
+}
 /* Types d'objets : on part toujours d'un objet plein, qu'on modèle, place, puis remplit de motifs */
 const TYPES = [
   ['Claustra', {longueur: 2.4, hauteur: 2.2, epaisseur: 0.08}, 'M5 32V5h36v27z'],
@@ -446,9 +485,9 @@ function matiere(o) {
   if (c > 0) {                                      // cadres pleins entre zones différentes, et sur le pourtour
     const du = c / 2 / L, dv = c / 2 / H;
     for (let i = 1; i < nc; i++) for (let j = 0; j < vs.length - 1; j++)
-      if (d.cases[j * nc + i - 1] !== d.cases[j * nc + i]) morceaux.push(rect(us[i] - du, vs[j], us[i] + du, vs[j + 1]));
+      if (differentes(d, j * nc + i - 1, j * nc + i)) morceaux.push(rect(us[i] - du, vs[j], us[i] + du, vs[j + 1]));
     for (let j = 1; j < vs.length - 1; j++) for (let i = 0; i < nc; i++)
-      if (d.cases[(j - 1) * nc + i] !== d.cases[j * nc + i]) morceaux.push(rect(us[i], vs[j] - dv, us[i + 1], vs[j] + dv));
+      if (differentes(d, (j - 1) * nc + i, j * nc + i)) morceaux.push(rect(us[i], vs[j] - dv, us[i + 1], vs[j] + dv));
     const co = new ClipperLib.ClipperOffset(2, 0.0005 * UC), interieur = new ClipperLib.Paths();
     co.AddPath(sil, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon); co.Execute(interieur, -c * UC);
     morceaux.push(...booleen(CT.ctDifference, [sil], interieur));
@@ -548,9 +587,14 @@ function construirePlein(o) {
   }
   for (let i = 0; i < V.length; i += 3) { xmin = Math.min(xmin, V[i]); xmax = Math.max(xmax, V[i]); ymin = Math.min(ymin, V[i + 1]);
     ymax = Math.max(ymax, V[i + 1]); zmin = Math.min(zmin, V[i + 2]); zmx = Math.max(zmx, V[i + 2]); }
-  if (vol < 0) for (let i = 0; i < V.length; i += 9) for (let k = 0; k < 3; k++) { const t = V[i + 3 + k]; V[i + 3 + k] = V[i + 6 + k]; V[i + 6 + k] = t; }
-  const nv = V.length / 3, T = new Uint32Array(nv); for (let i = 0; i < nv; i++) T[i] = i;
-  return {V, UV: new Float32Array(nv * 2), T, nFaces: nv, plein: true, boite: {xmin, xmax, ymin, ymax, zmin, zmax: zmx},
+  const nv = V.length / 3, UV = new Float32Array(nv * 2);       // UV = position sur la face (carte des zones)
+  for (let q = 0; q < nv; q++) { UV[q * 2] = loc[q * 3] / o.longueur + 0.5; UV[q * 2 + 1] = loc[q * 3 + 2] / o.hauteur; }
+  if (vol < 0) for (let i = 0; i < V.length; i += 9) {
+    for (let k = 0; k < 3; k++) { const t = V[i + 3 + k]; V[i + 3 + k] = V[i + 6 + k]; V[i + 6 + k] = t; }
+    const q = i / 3 * 2; for (let k = 0; k < 2; k++) { const t = UV[q + 2 + k]; UV[q + 2 + k] = UV[q + 4 + k]; UV[q + 4 + k] = t; }
+  }
+  const T = new Uint32Array(nv); for (let i = 0; i < nv; i++) T[i] = i;
+  return {V, UV, T, nFaces: nv, plein: true, boite: {xmin, xmax, ymin, ymax, zmin, zmax: zmx},
     volume: Math.abs(vol), aire, replie: false};
 }
 
@@ -647,7 +691,7 @@ function normaliserScene(d) {
   const e = d.etape | 0;                            // anciens liens : 4 étapes → 2
   return {piece, objets, sel, etape: e === 2 || e === 3 ? 2 : 1,
     echelle: ['1', '10', '20', '50', '100'].includes(d.echelle) ? d.echelle : '20',
-    resolution: RES[d.resolution] ? d.resolution : 'moyenne', perso: d.perso !== false};
+    resolution: RES[d.resolution] ? d.resolution : 'moyenne', perso: d.perso !== false, nuit: d.nuit === true};
 }
 function lireScene() {
   try {
@@ -666,7 +710,8 @@ function lireScene() {
 let S = lireScene();
 const sel = () => S.objets[S.sel];
 const sansDefauts = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => !(k in DEF_OBJ) || JSON.stringify(DEF_OBJ[k]) !== JSON.stringify(v) || k === 'nom'));
-const serialiser = () => JSON.stringify({...S, objets: S.objets.map(({id, ...o}) => sansDefauts({...o, motifs: o.motifs.map(m => ({p: compacter(m.p), zoom: m.zoom}))}))});
+const decoupeCompacte = ({fn, mt, ...d}) => ({...d, ...(fn.some(Boolean) ? {fn} : {}), ...(mt.some(Boolean) ? {mt} : {})});
+const serialiser = () => JSON.stringify({...S, objets: S.objets.map(({id, ...o}) => sansDefauts({...o, decoupe: decoupeCompacte(o.decoupe), motifs: o.motifs.map(m => ({p: compacter(m.p), zoom: m.zoom}))}))});
 
 /* Retour de l'atelier : ?slot=mur.motif&p=… applique le motif dessiné là-bas */
 function retourAtelier() {
@@ -881,7 +926,26 @@ function etapeMotifs(z) {
   boutons(b1, [['Couper la zone verticalement', () => couperZone('cx')], ['Couper la zone horizontalement', () => couperZone('cy')]]);
   if (plusieurs) b1.appendChild(el('p', 'aide', 'Tirez les ronds pour déplacer une coupe, × pour la retirer.'));
 
-  const b2 = bloc(z, plusieurs ? 'La zone choisie' : 'Son remplissage');
+  const bf = bloc(z, plusieurs ? 'Ce que fait la zone' : 'Ce que fait votre claustra'), fn = fnZone(d, zone);
+  const gf = el('div', 'fonctions'); gf.setAttribute('role', 'group'); gf.setAttribute('aria-label', 'Fonction de la zone');
+  FONCTIONS.forEach((F, k) => {
+    const b = el('button', '', `<svg viewBox="0 0 26 26" aria-hidden="true">${ICONES[k]}</svg>${F.nom}<small>${F.court}</small>`);
+    b.title = F.desc; b.setAttribute('aria-pressed', fn === k); b.onclick = () => choisirFonction(k); gf.appendChild(b);
+  });
+  bf.appendChild(gf);
+  bf.appendChild(el('p', 'aide', FONCTIONS[fn].desc));
+  if (FONCTIONS[fn].note) bf.appendChild(el('p', 'note-fn', FONCTIONS[fn].note));
+  const pm = el('div', 'reglage', '<div class="titre">Matière de la zone</div>'), pmp = el('div', 'puces');
+  pmp.setAttribute('role', 'group'); pmp.setAttribute('aria-label', 'Matière de la zone');
+  for (const [k, [t, c]] of Object.entries(MATIERES)) {
+    const b = el('button', '', `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;border:1px solid #0002;background:${hex(c)}"></i>${t}`);
+    b.setAttribute('aria-pressed', matZone(o, zone) === k);
+    if (fn === 1 && !poreuse(k)) { b.disabled = true; b.title = 'Pour la fraîcheur, l\'eau doit traverser la matière : choisissez une terre poreuse.'; }
+    b.onclick = () => choisirMatiereZone(k); pmp.appendChild(b);
+  }
+  pm.appendChild(pmp); bf.appendChild(pm);
+
+  const b2 = bloc(z, plusieurs ? 'Le motif de la zone' : 'Son motif');
   const pz = el('div', 'puces pinceaux'); pz.setAttribute('role', 'group'); pz.setAttribute('aria-label', 'Remplissage');
   const plein = el('button', '', `<span class="plein" style="background:${hex(coul)}"></span>Plein`);
   plein.setAttribute('aria-pressed', val === 0); plein.onclick = () => remplir(0); pz.appendChild(plein);
@@ -912,7 +976,7 @@ function etapeMotifs(z) {
   const atelier = el('a', 'bouton large', m ? 'Retoucher ce motif dans l\'atelier →' : 'Dessiner mon propre motif dans l\'atelier →');
   atelier.href = lienAtelier(S.sel, m ? val - 1 : o.motifs.length, zone, m ? m.p : tirer(banque.style, banque.depart));
   b2.appendChild(atelier);
-  if (plusieurs) boutons(b2, [['Mettre ce remplissage partout', () => { d.cases.fill(val); nettoyerMotifs(o); construireEtape(); surChangement(); memoriser(true); }]]);
+  if (plusieurs) boutons(b2, [['Appliquer cette zone partout', () => { d.cases.fill(val); d.fn.fill(fn); d.mt.fill(d.mt[zone]); nettoyerMotifs(o); construireEtape(); surChangement(); memoriser(true); }]]);
 
   const b3 = bloc(z, 'Finitions et fichiers', true);
   controle(CADRE, b3, () => sel().decoupe, surChangement);
@@ -927,6 +991,19 @@ function nettoyerMotifs(o) {          // on ne garde que les motifs portés par 
   const d = o.decoupe, utiles = [...new Set(d.cases.filter(v => v > 0 && o.motifs[v - 1]))].sort((a, b) => a - b);
   o.motifs = utiles.map(v => o.motifs[v - 1]);
   d.cases = d.cases.map(v => v > 0 ? utiles.indexOf(v) + 1 : 0);
+}
+function choisirFonction(f) {
+  const o = sel(), d = o.decoupe, msg = []; d.fn[zone] = f;
+  if (f !== 2 && S.nuit && !S.objets.some(x => x.decoupe.fn.includes(2))) { S.nuit = false; appliquerAmbiance(); }
+  if (f === 1 && !poreuse(matZone(o, zone))) { regles(o); msg.push(`La zone passe en ${MATIERES[matZone(o, zone)][0].toLowerCase()} : l'eau doit pouvoir traverser la matière.`); }
+  if (f === 2 && o.epaisseur < EP_LUM) { o.epaisseur = EP_LUM; msg.push(`Épaisseur portée à ${EP_LUM * 100} cm pour loger les LED.`); }
+  if (f === 2 && !S.nuit) { S.nuit = true; appliquerAmbiance(); msg.push('Vue de nuit pour voir la lumière (☾ en haut pour revenir au jour).'); }
+  regles(o); construireEtape(); surChangement(); memoriser(true);
+  if (msg.length) toast(msg.join(' '));
+}
+function choisirMatiereZone(k) {
+  const o = sel(); if (fnZone(o.decoupe, zone) === 1 && !poreuse(k)) return;
+  o.decoupe.mt[zone] = k; regles(o); construireEtape(); surChangement(); memoriser(true);
 }
 function remplir(v) { const o = sel(); o.decoupe.cases[zone] = v; nettoyerMotifs(o); construireEtape(); surChangement(); memoriser(true); }
 function choisirMotif(p) {
@@ -1054,24 +1131,36 @@ function dessinerFace() {
     parMotif.forEach((z, k) => { if (z) h += `<clipPath id="z${k + 1}">${z.rects.map(r => `<rect x="${g.X(r[0])}" y="${g.Y(r[3])}" width="${g.X(r[2]) - g.X(r[0])}" height="${g.Y(r[1]) - g.Y(r[3])}"/>`).join('')}</clipPath>`; });
     h += `</defs><g clip-path="url(#clipSil)">`;
     const cel = (i, j) => `x="${g.X(us[i])}" y="${g.Y(vs[j + 1])}" width="${g.X(us[i + 1]) - g.X(us[i])}" height="${g.Y(vs[j]) - g.Y(vs[j + 1])}"`;
-    for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < nc; i++) if (!d.cases[j * nc + i]) h += `<rect ${cel(i, j)} fill="${c}"/>`;
+    const cz = k => hex(MATIERES[matZone(o, k)][1]);
+    for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < nc; i++) if (!d.cases[j * nc + i]) h += `<rect ${cel(i, j)} fill="${cz(j * nc + i)}"/>`;
     parMotif.forEach((z, k) => {
       if (!z) return;
       const x = g.X(z.u0), y = g.Y(z.v1), w = g.X(z.u1) - x, hh = g.Y(z.v0) - y, m = o.motifs[k];
-      h += `<image href="${imageMotif(m.p, m.zoom, coul, w * 2, hh * 2)}" x="${x}" y="${y}" width="${w}" height="${hh}" preserveAspectRatio="none" clip-path="url(#z${k + 1})"/>`;
+      // le motif d'un seul tenant, teinté zone par zone selon sa matière
+      const couls = new Set(); d.cases.forEach((v, i) => { if (v === k + 1) couls.add(matZone(o, i)); });
+      for (const mk of couls) {
+        const rs = []; d.cases.forEach((v, i) => { if (v === k + 1 && matZone(o, i) === mk) rs.push(i); });
+        h += `<clipPath id="z${k + 1}${mk}">${rs.map(q => `<rect ${cel(q % nc, Math.floor(q / nc))}/>`).join('')}</clipPath>`;
+        h += `<image href="${imageMotif(m.p, m.zoom, MATIERES[mk][1], w * 2, hh * 2)}" x="${x}" y="${y}" width="${w}" height="${hh}" preserveAspectRatio="none" clip-path="url(#z${k + 1}${mk})"/>`;
+      }
     });
     // cadres pleins entre zones différentes et sur le pourtour
     const fu = d.cadre / 100 / o.longueur * g.iw, fv = d.cadre / 100 / o.hauteur * g.ih;
     if (d.cadre > 0) {
       for (let i = 1; i < nc; i++) for (let j = 0; j < vs.length - 1; j++)
-        if (d.cases[j * nc + i - 1] !== d.cases[j * nc + i]) h += `<rect x="${g.X(us[i]) - fu / 2}" y="${g.Y(vs[j + 1])}" width="${fu}" height="${g.Y(vs[j]) - g.Y(vs[j + 1])}" fill="${c}" pointer-events="none"/>`;
+        if (differentes(d, j * nc + i - 1, j * nc + i)) h += `<rect x="${g.X(us[i]) - fu / 2}" y="${g.Y(vs[j + 1])}" width="${fu}" height="${g.Y(vs[j]) - g.Y(vs[j + 1])}" fill="${c}" pointer-events="none"/>`;
       for (let j = 1; j < vs.length - 1; j++) for (let i = 0; i < nc; i++)
-        if (d.cases[(j - 1) * nc + i] !== d.cases[j * nc + i]) h += `<rect x="${g.X(us[i])}" y="${g.Y(vs[j]) - fv / 2}" width="${g.X(us[i + 1]) - g.X(us[i])}" height="${fv}" fill="${c}" pointer-events="none"/>`;
+        if (differentes(d, (j - 1) * nc + i, j * nc + i)) h += `<rect x="${g.X(us[i])}" y="${g.Y(vs[j]) - fv / 2}" width="${g.X(us[i + 1]) - g.X(us[i])}" height="${fv}" fill="${c}" pointer-events="none"/>`;
       h += `<polygon points="${poly}" fill="none" stroke="${c}" stroke-width="${fu + fv}" pointer-events="none"/>`;
     }
     h += `</g><g clip-path="url(#clipSil)">`;
     for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < nc; i++) h += `<rect class="cellule" data-k="${j * nc + i}" ${cel(i, j)} fill="transparent"/>`;
     h += `</g><polygon points="${poly}" fill="none" stroke="#1d1e20" stroke-width="1" pointer-events="none"/>`;
+    for (let k = 0; k < d.cases.length; k++) if (fnZone(d, k)) {         // pictos des fonctions
+      const i = k % nc, j = Math.floor(k / nc), x = g.X(us[i]) + 4, y = g.Y(vs[j + 1]) + 4;
+      if (g.X(us[i + 1]) - g.X(us[i]) < 24 || g.Y(vs[j]) - g.Y(vs[j + 1]) < 24) continue;
+      h += `<g transform="translate(${x} ${y})" pointer-events="none"><circle cx="9" cy="9" r="9.5" fill="#fff" stroke="#0002"/><svg width="18" height="18" viewBox="0 0 26 26">${ICONES[fnZone(d, k)]}</svg></g>`;
+    }
     if (nc * (vs.length - 1) > 1 && zone < d.cases.length) {        // la zone choisie
       const i = zone % nc, j = Math.floor(zone / nc);
       h += `<rect ${cel(i, j)} fill="none" stroke="#a9805f" stroke-width="3" pointer-events="none"/>`;
@@ -1132,8 +1221,18 @@ function resume() {
   return S.objets.map(o => {
     const parts = [...new Set(o.decoupe.cases)].sort().map(v => v ? (o.motifs[v - 1] ? 'motif ' + nomFamille(o.motifs[v - 1].p.style) : '') : 'zones pleines').filter(Boolean);
     return `${o.nom} : ${Math.round(o.longueur * 100)} × ${Math.round(o.hauteur * 100)} cm, ép. ${Math.round(o.epaisseur * 100)} cm, ` +
-      `${(SIL_NOMS[o.sil] || 'forme libre').toLowerCase()}, ${MATIERES[o.matiere][0].toLowerCase()} — ${parts.join(', ')}`;
+      `${(SIL_NOMS[o.sil] || 'forme libre').toLowerCase()}, ${MATIERES[o.matiere][0].toLowerCase()} — ${parts.join(', ')}` + fonctionsTexte(o);
   }).join('\n');
+}
+function fonctionsTexte(o) {
+  const a = bilanFonctions(o), d = o.decoupe, t = [];
+  const mats = k => [...new Set(d.fn.map((f, i) => f === k ? MATIERES[matZone(o, i)][0].toLowerCase() : null).filter(Boolean))].join(', ');
+  if (a[1]) t.push(`fraîcheur ${m2(a[1])} m² (${mats(1)})`);
+  if (a[2]) t.push(`lumière LED ${m2(a[2])} m²`);
+  const autres = [...new Set(d.mt.filter(Boolean))].filter(k => !d.fn.some((f, i) => f === 1 && d.mt[i] === k));
+  if (autres.length) t.push('zones en ' + autres.map(k => MATIERES[k][0].toLowerCase()).join(', '));
+  const prevoir = [a[1] && 'arrivée d\'eau', a[2] && 'alimentation électrique'].filter(Boolean);
+  return (t.length ? ' · ' + t.join(' · ') : '') + (prevoir.length ? ' · à prévoir : ' + prevoir.join(', ') : '');
 }
 function lienPresenter() {
   const lien = location.href.split('#')[0].split('?')[0] + '#e=' + encodeURIComponent(serialiser());
@@ -1164,7 +1263,7 @@ el3.appendChild(renderer.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xefe9e0);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 200); camera.up.set(0, 0, 1);
 const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495;
-scene.add(new THREE.HemisphereLight(0xffffff, 0xcabba6, 1.15));
+const ciel = new THREE.HemisphereLight(0xffffff, 0xcabba6, 1.15); scene.add(ciel);
 const soleil = new THREE.DirectionalLight(0xfff4e6, 2.0); soleil.castShadow = true;
 soleil.shadow.mapSize.set(4096, 4096); soleil.shadow.bias = -0.0004; soleil.shadow.normalBias = 0.045;
 scene.add(soleil, soleil.target);
@@ -1278,9 +1377,9 @@ function canvasMur(o) {
   if (f > 0) {
     ctx.fillStyle = '#fff';
     for (let i = 1; i < nc; i++) for (let j = 0; j < vs.length - 1; j++)
-      if (d.cases[j * nc + i - 1] !== d.cases[j * nc + i]) ctx.fillRect(us[i] * W - f / 2, Hp - vs[j + 1] * Hp, f, (vs[j + 1] - vs[j]) * Hp);
+      if (differentes(d, j * nc + i - 1, j * nc + i)) ctx.fillRect(us[i] * W - f / 2, Hp - vs[j + 1] * Hp, f, (vs[j + 1] - vs[j]) * Hp);
     for (let j = 1; j < vs.length - 1; j++) for (let i = 0; i < nc; i++)
-      if (d.cases[(j - 1) * nc + i] !== d.cases[j * nc + i]) ctx.fillRect(us[i] * W, Hp - vs[j] * Hp - f / 2, (us[i + 1] - us[i]) * W, f);
+      if (differentes(d, (j - 1) * nc + i, j * nc + i)) ctx.fillRect(us[i] * W, Hp - vs[j] * Hp - f / 2, (us[i + 1] - us[i]) * W, f);
     const pr = profil(o); ctx.beginPath();
     for (let i = 0; i <= 200; i++) { const t = i / 200; ctx.lineTo(t * W, Hp - pr(t)[1] * Hp); }
     for (let i = 200; i >= 0; i--) { const t = i / 200; ctx.lineTo(t * W, Hp - pr(t)[0] * Hp); }
@@ -1288,16 +1387,81 @@ function canvasMur(o) {
   }
   return c;
 }
+/* Carte des zones sur la face : couleur de la matière de chaque zone (plus sombre et mate quand elle est humide),
+   et carte des LED (blanc = zone Lumière). Le volume porte des UV = position sur la face. */
+function cartesZones(o) {
+  const d = o.decoupe, us = [0, ...d.cx, 1], vs = [0, ...d.cy, 1], nc = us.length - 1;
+  const W = 512, H = Math.max(16, Math.min(1024, Math.round(512 * o.hauteur / o.longueur)));
+  const coul = document.createElement('canvas'), lum = document.createElement('canvas'); coul.width = lum.width = W; coul.height = lum.height = H;
+  const cc = coul.getContext('2d'), cl = lum.getContext('2d'); cl.fillStyle = '#000'; cl.fillRect(0, 0, W, H);
+  let led = false;
+  for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < nc; i++) {
+    const k = j * nc + i, x = us[i] * W, y = H - vs[j + 1] * H, w = (us[i + 1] - us[i]) * W, h = (vs[j + 1] - vs[j]) * H;
+    const c = new THREE.Color(MATIERES[matZone(o, k)][1]);
+    if (fnZone(d, k) === 1) {                       // terre mouillée : plus sombre en haut, près du réservoir
+      const g = cc.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, '#' + c.clone().multiplyScalar(0.62).getHexString()); g.addColorStop(1, '#' + c.clone().multiplyScalar(0.8).getHexString());
+      cc.fillStyle = g;
+    } else cc.fillStyle = '#' + c.getHexString();
+    cc.fillRect(x - 1, y - 1, w + 2, h + 2);
+    if (fnZone(d, k) === 2) { cl.fillStyle = '#fff'; cl.fillRect(x, y, w, h); led = true; }
+  }
+  return {coul, lum: led ? lum : null};
+}
 function materiaux(o, r) {
-  const coul = MATIERES[o.matiere][1], plein = new THREE.MeshStandardMaterial({color: coul, roughness: 0.75});
-  if (r?.plein || !aDesAjours(o)) return {mats: [plein, plein], profondeur: null, tex: null};
-  const tex = new THREE.CanvasTexture(canvasMur(o)); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const ajoure = new THREE.MeshStandardMaterial({color: coul, roughness: 0.75, alphaMap: tex, alphaTest: 0.5, side: THREE.DoubleSide});
-  const profondeur = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, alphaMap: tex, alphaTest: 0.5});
-  return {mats: [ajoure, plein], profondeur, tex};
+  const opts = {color: MATIERES[o.matiere][1], roughness: 0.75}, texs = [];
+  const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); texs.push(t); return t; };
+  if (aDesFonctions(o)) {
+    const z = cartesZones(o), m = tex(z.coul); m.colorSpace = THREE.SRGBColorSpace;
+    Object.assign(opts, {color: 0xffffff, map: m});
+    if (z.lum) Object.assign(opts, {emissive: 0xffc078, emissiveMap: tex(z.lum), emissiveIntensity: S.nuit ? 0.55 : 0.1});
+  }
+  const plein = new THREE.MeshStandardMaterial(opts);
+  if (r?.plein || !aDesAjours(o)) return {mats: [plein, plein], profondeur: null, texs};
+  const a = tex(canvasMur(o));
+  const ajoure = new THREE.MeshStandardMaterial({...opts, alphaMap: a, alphaTest: 0.5, side: THREE.DoubleSide});
+  const profondeur = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, alphaMap: a, alphaTest: 0.5});
+  const distance = new THREE.MeshDistanceMaterial({alphaMap: a, alphaTest: 0.5});
+  return {mats: [ajoure, plein], profondeur, distance, texs};
 }
 
-const groupe = new THREE.Group(); scene.add(groupe);
+/* Lumière : de nuit, chaque zone Lumière abrite une source qui traverse les ajours et projette le motif */
+const lumieres = new THREE.Group(); let cleLum = '';
+function majLumieres() {
+  const sources = [];
+  if (S.nuit && S.etape === 2) for (const o of S.objets) {
+    const r = rendus.get(o.id)?.r, d = o.decoupe; if (!r) continue;
+    const us = [0, ...d.cx, 1], vs = [0, ...d.cy, 1], nc = us.length - 1, rz = o.rotZ * Math.PI / 180;
+    const f = profil(o), bas = Math.min(...Array.from({length: 41}, (_, i) => f(i / 40)[0]));
+    // côté de la source : côté pièce, de sorte que le motif se projette sur le mur derrière le claustra
+    const nx = -Math.sin(rz), ny = Math.cos(rz), cote = nx * o.posX + ny * o.posY >= 0 ? -1 : 1, recul = o.epaisseur / 2 + 0.16;
+    for (let k = 0; k < d.cases.length; k++) if (fnZone(d, k) === 2) {
+      const i = k % nc, j = Math.floor(k / nc), x = ((us[i] + us[i + 1]) / 2 - 0.5) * o.longueur, v = (vs[j] + vs[j + 1]) / 2;
+      sources.push([x * Math.cos(rz) + o.posX + nx * cote * recul, x * Math.sin(rz) + o.posY + ny * cote * recul,
+        r.boite.zmin + (v - bas) * o.hauteur, (us[i + 1] - us[i]) * o.longueur * (vs[j + 1] - vs[j]) * o.hauteur]);
+    }
+  }
+  const cle = JSON.stringify(sources.map(s => s.map(v => +v.toFixed(3))));
+  if (cle === cleLum) return; cleLum = cle;
+  lumieres.children.slice().forEach(l => { l.shadow?.map?.dispose(); l.dispose?.(); lumieres.remove(l); });
+  sources.slice(0, 8).forEach(([x, y, z, aire], n) => {
+    const l = new THREE.PointLight(0xffb469, 1.2 + Math.min(3, aire * 0.9), 8, 1.4); l.position.set(x, y, z);
+    if (n < 4) { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.002; l.shadow.radius = 2; l.shadow.camera.near = 0.03; }
+    lumieres.add(l);
+  });
+}
+function appliquerAmbiance() {
+  const n = S.nuit; $('btNuit').setAttribute('aria-pressed', n);
+  scene.background.set(n ? 0x23201d : 0xefe9e0); ciel.intensity = n ? 0.16 : 1.15; soleil.intensity = n ? 0 : 2.0;
+  soleil.castShadow = !n;
+}
+function basculerNuit(v = !S.nuit) {
+  S.nuit = v; appliquerAmbiance(); for (const ren of rendus.values()) ren.kMat = null;
+  ecrireHash(); majScene();
+}
+
+const groupe = new THREE.Group(); scene.add(groupe, lumieres);
+const ren0 = o => rendus.get(o.id);
 const cadreSel = new THREE.BoxHelper(undefined, 0xa9805f); cadreSel.material.depthTest = false; cadreSel.renderOrder = 9; scene.add(cadreSel);
 const GEO_EXCLUS = ['nom', 'matiere'];
 function majScene() {
@@ -1308,11 +1472,12 @@ function majScene() {
   const vus = new Set();
   for (const objet of S.objets) {
     // à l'onglet « Forme et place », on voit les objets pleins ; leurs motifs apparaissent à l'onglet « Motifs »
-    const o = S.etape === 1 ? {...objet, motifs: [], decoupe: {...objet.decoupe, cases: objet.decoupe.cases.map(() => 0)}} : objet;
+    const o = S.etape === 1 ? {...objet, motifs: [], decoupe: {...objet.decoupe, cases: objet.decoupe.cases.map(() => 0), fn: objet.decoupe.fn.map(() => 0), mt: objet.decoupe.mt.map(() => '')}} : objet;
     vus.add(o.id);
     const k = JSON.stringify(Object.fromEntries(Object.entries(o).filter(([k]) => !GEO_EXCLUS.includes(k)))) + S.resolution;
-    const kMat = JSON.stringify([o.matiere, o.motifs, o.decoupe, o.longueur, o.hauteur, o.sil, o.silPts, o.silLisse]);
+    const kMat = JSON.stringify([o.matiere, o.motifs, o.decoupe, o.longueur, o.hauteur, o.sil, o.silPts, o.silLisse, S.nuit, !!ren0(o)?.r?.plein]);
     let ren = rendus.get(o.id); if (!ren) { ren = {}; rendus.set(o.id, ren); }
+    if (ren.cle !== k) ren.kMat = null;
     if (ren.cle !== k) {
       // pendant qu'on tire un curseur : rendu rapide par transparence, le vrai volume suit dès qu'on s'arrête
       const rapide = aDesAjours(o) && performance.now() - (ren.t || 0) < 400; ren.t = performance.now();
@@ -1332,12 +1497,13 @@ function majScene() {
       ren.mesh.position.set(0, 0, 0); ren.mesh.userData.id = o.id;
     }
     if (ren.kMat !== kMat) {
-      ren.kMat = kMat; ren.tex?.dispose();
-      const m = materiaux(o, ren.r); ren.mesh.material = m.mats; ren.mesh.customDepthMaterial = m.profondeur || undefined; ren.tex = m.tex;
+      ren.kMat = kMat; ren.texs?.forEach(t => t.dispose());
+      const m = materiaux(o, ren.r); ren.mesh.material = m.mats; ren.mesh.customDepthMaterial = m.profondeur || undefined;
+      ren.mesh.customDistanceMaterial = m.distance || undefined; ren.texs = m.texs;
     }
   }
-  for (const [id, ren] of rendus) if (!vus.has(id)) { if (ren.mesh) { groupe.remove(ren.mesh); ren.mesh.geometry.dispose(); ren.tex?.dispose(); } rendus.delete(id); }
-  majMurs(); majSelection(); majStatut();
+  for (const [id, ren] of rendus) if (!vus.has(id)) { if (ren.mesh) { groupe.remove(ren.mesh); ren.mesh.geometry.dispose(); ren.texs?.forEach(t => t.dispose()); } rendus.delete(id); }
+  majMurs(); majSelection(); majStatut(); majLumieres();
 }
 function majSelection() { const m = sel() && rendus.get(sel().id)?.mesh; cadreSel.visible = !!m; if (m) cadreSel.setFromObject(m); }
 
@@ -1432,9 +1598,21 @@ function majStatut() {
     const d = o.decoupe, us = [0, ...d.cx, 1], vs = [0, ...d.cy, 1], nc = us.length - 1, aires = {};
     for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < nc; i++) { const v = d.cases[j * nc + i]; if (v) aires[v] = (aires[v] || 0) + (us[i + 1] - us[i]) * o.longueur * (vs[j + 1] - vs[j]) * o.hauteur; }
     for (const [v, a] of Object.entries(aires)) if (o.motifs[v - 1]) h.push(puce('neutre', `Motif ${v} : ${m2(a)} m²`));
+    const f = bilanFonctions(o);
+    if (f[1]) h.push(puce('frais', `Fraîcheur : ${m2(f[1])} m²`));
+    if (f[2]) h.push(puce('lum', `Lumière : ${m2(f[2])} m²`));
+    if (f[2] && o.epaisseur < EP_LUM - 1e-6) h.push(puce('alerte', `Trop fin pour les LED : ${EP_LUM * 100} cm au moins`));
+    const prevoir = [f[1] && 'arrivée d\'eau', f[2] && 'alimentation électrique'].filter(Boolean);
+    if (prevoir.length) h.push(puce('neutre', 'À prévoir : ' + prevoir.join(', ')));
   }
   h.push(puce('neutre', `${S.objets.length} claustra${S.objets.length > 1 ? 's' : ''} dans l'espace`));
   $('statut').innerHTML = h.join('');
+}
+
+function bilanFonctions(o) {          // surface de chaque fonction (approchée : zones rectangulaires)
+  const d = o.decoupe, us = [0, ...d.cx, 1], vs = [0, ...d.cy, 1], nc = us.length - 1, a = [0, 0, 0];
+  for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < nc; i++) a[fnZone(d, j * nc + i)] += (us[i + 1] - us[i]) * o.longueur * (vs[j + 1] - vs[j]) * o.hauteur;
+  return a;
 }
 
 /* ---------- Fichiers ---------- */
@@ -1477,14 +1655,15 @@ $('vMur').onclick = cadrerMur; $('vPersp').onclick = () => placerCamera('persp')
 $('btTourner').onclick = () => { controls.autoRotate = !controls.autoRotate; $('btTourner').setAttribute('aria-pressed', controls.autoRotate); };
 $('btAnnuler').onclick = () => annuler(-1); $('btRetablir').onclick = () => annuler(1);
 $('btRotG').onclick = () => pivoter(-15); $('btRotD').onclick = () => pivoter(15);
+$('btNuit').onclick = () => basculerNuit();
 $('btPartager').onclick = copierLien; $('btImage').onclick = exporterImage; $('btPresenter').onclick = sauverApercu;
 $('toastAnnuler').onclick = () => { annuler(-1); $('toast').classList.remove('on'); };
 new ResizeObserver(redim).observe($('stage'));
-retourAtelier(); redim(); construireEtape(); majScene(); ecrireHash(); memoriser(true);
+retourAtelier(); redim(); appliquerAmbiance(); construireEtape(); majScene(); ecrireHash(); memoriser(true);
 if (S.etape === 2) cadrerMur(); else placerCamera('persp');
 
 window.espace = {get S() { return S; }, rendus, camera, viser, construire, etanche, profil, canvasMur, allerEtape, choisir, caler, annuler,
-  couperZone, remplir, choisirMotif, choisirType, encastrer, majMurs, murs, nouveauMur, lienAtelier, get zone() { return zone; }, set zone(v) { zone = v; construireEtape(); }, TYPES, SIL};
+  couperZone, remplir, choisirMotif, choisirType, choisirFonction, choisirMatiereZone, basculerNuit, lumieres, encastrer, majMurs, murs, nouveauMur, lienAtelier, get zone() { return zone; }, set zone(v) { zone = v; construireEtape(); }, TYPES, SIL};
 </script>
 </body>
 </html>

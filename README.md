@@ -63,11 +63,18 @@ On part toujours d'un objet plein, qu'on modèle et qu'on place, puis qu'on remp
      - au-dessus, on resserre sur son centre ;
      - en dessous, il se **répète pour combler la zone**, une copie sur deux en miroir. Un trait qui touche le bord retrouve son reflet, et le dessin reste continu, sans cadre. La matière est soudée d'un demi-millimètre aux raccords pour que le volume reste d'un seul tenant.
    - « Retoucher ce motif » ou « Dessiner mon propre motif dans l'atelier » : l'atelier s'ouvre, et « Utiliser ce motif pour mon claustra » ramène le dessin **dans la zone choisie**.
+   - **Ce que fait la zone** (avant le motif) : chaque zone a une fonction, une matière et un motif.
+     - **Ombrage** (par défaut) : filtrer, abriter, structurer.
+     - **Fraîcheur** : l'eau migre par capillarité et rafraîchit l'air en s'évaporant. La zone passe d'office en terre poreuse non émaillée (les matières émaillées sont grisées) ; en 3D elle a l'aspect de la terre mouillée, et un picto goutte marque la zone sur la vue de face.
+     - **Lumière** : des LED intégrées. L'épaisseur monte à 6 cm au moins, et la vue passe **de nuit** : la zone brille, et une source placée côté pièce projette le motif en ombres sur les murs.
+     - **Matière de la zone** : une matière par zone (la teinte de l'onglet Forme reste celle par défaut). Deux zones de fonction ou de matière différentes sont séparées par un cadre plein : ce sont deux modules.
+     - La barre d'état donne la surface de chaque fonction et ce qu'il faut prévoir (arrivée d'eau, alimentation électrique) ; le résumé envoyé à Kera le reprend.
+     - **Valeurs provisoires** à remplacer par celles de Kera, en haut du script : la liste `MATIERES` (nom, couleur, poreuse ou non) et `EP_LUM` (épaisseur minimale pour les LED).
    - Les finitions (largeur du cadre) et les fichiers STL sont repliés. « Présenter ce projet à Kera » est en bas.
 
 **Les murs de la pièce se percent** : un objet enfoncé dans un mur y découpe sa silhouette exacte s'il est parallèle au mur et non déformé, sinon son contour enveloppant. **Les ajours sont un vrai volume** : la face du claustra est découpée puis extrudée sur toute l'épaisseur, donc les ajours ont des flancs, et les déformations (courbure, ondulation, vrille) s'appliquent au volume. Pendant qu'on tire un curseur, un aperçu rapide s'affiche, et le volume exact le remplace dès qu'on s'arrête (moins d'une seconde, un peu plus pour les formes courbées). Les STL contiennent donc les ajours. Sur les objets arrondis (colonne, totem), les motifs suivent la forme ronde mais restent un rendu visuel.
 
-**Barre d'outils** : vues « Le claustra », « La pièce » et « Plan », Annuler et Rétablir, Partager (copie le lien), Image (PNG de la vue), Présenter.
+**Barre d'outils** : vues « Le claustra », « L'espace » et « Plan », Jour / Nuit (☾), Annuler et Rétablir, Partager (copie le lien), Image (PNG de la vue), Présenter.
 
 **Présenter** : la page Contact reçoit tout le projet, avec une image de la vue, un résumé de chaque claustra et le lien qui le rouvre.
 
