@@ -62,6 +62,7 @@
   .rotation button:hover{border-color:var(--encre)}
   .toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--encre);color:#fff;font:14px Outfit,sans-serif;padding:9px 16px;display:flex;gap:16px;align-items:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3;white-space:nowrap}
   .toast.on{opacity:1;pointer-events:auto} .toast button{color:#e6cdb4;text-decoration:underline}
+  .toast{width:max-content;max-width:calc(100% - 28px);line-height:1.35;white-space:normal}
   .aide{font-size:13.5px;color:var(--gris);margin:6px 0 12px}
 
   /* étapes */
@@ -196,11 +197,19 @@ const hasard = () => 1 + Math.floor(Math.random() * 99999);
 /* ====================================================================
    RÉGLAGES (longueurs en mètres)
    ==================================================================== */
-// [nom, couleur, poreuse] : seule une terre poreuse non émaillée laisse l'eau migrer (fonction Fraîcheur)
-// (liste provisoire : à remplacer par les matières réelles de Kera)
-const MATIERES = {gres: ['Grès clair', 0xd9ccb7, false], blanc: ['Faïence blanche', 0xf3f0ea, false], biscuit: ['Biscuit blanc poreux', 0xe9e1d3, true],
-  terre: ['Terre cuite poreuse', 0xb87c55, true], celadon: ['Céladon', 0xa3b298, false], anthracite: ['Anthracite', 0x55504a, false]};
-const poreuse = k => !!MATIERES[k]?.[2];
+/* Les matières de Kera. Ordres de grandeur usuels (absorption d'eau, norme des carreaux céramiques ISO 13006) :
+   terre cuite 8 à 15 % (poreuse : l'eau migre, c'est le principe de la gargoulette) ; faïence 10 à 20 % sous émail, mais
+   l'émail ferme la surface ; grès moins de 3 % ; porcelaine moins de 0,5 %, et translucide en faible épaisseur.
+   [nom, couleur, poreuse, rugosité (rendu), translucide, conseil] */
+const MATIERES = {
+  gres: ['Grès', 0xc9b9a0, false, 0.82, false, 'Très dense (moins de 3 % d\'absorption d\'eau), résistant et ingélif : il va dedans comme dehors. Le choix sûr pour l\'ombrage et les grandes pièces.'],
+  terre: ['Terre cuite', 0xb9714c, true, 0.92, false, 'Poreuse (8 à 15 % d\'absorption) : l\'eau la traverse et s\'évapore, ce qui rafraîchit l\'air. La seule matière pour la fraîcheur. Dehors, prévoir une terre cuite cuite haut, résistante au gel.'],
+  porcelaine: ['Porcelaine', 0xf1efe9, false, 0.4, true, 'La plus fine et la plus dense (moins de 0,5 %). En faible épaisseur, elle laisse passer la lumière : idéale pour les zones lumineuses.'],
+  faience: ['Faïence émaillée', 0xe3ddc9, false, 0.22, false, 'Émail brillant et coloré, qui reflète la lumière. L\'émail la rend étanche, mais le corps reste poreux et craint le gel : réservée à l\'intérieur.'],
+};
+const ANCIENNES = {blanc: 'faience', biscuit: 'terre', celadon: 'faience', anthracite: 'gres'};   // matières des anciens liens
+const matiereValide = k => k in MATIERES ? k : ANCIENNES[k] || '';
+const poreuse = k => !!MATIERES[k]?.[2], translucide = k => !!MATIERES[k]?.[4];
 /* Ce que fait une zone. Valeurs provisoires (épaisseur LED) : à confirmer par Kera. */
 const EP_LUM = 0.06;
 const ICONES = {
@@ -210,9 +219,9 @@ const ICONES = {
 const FONCTIONS = [
   {nom: 'Ombrage', court: 'filtre et abrite', desc: 'Filtrer la lumière, préserver une vue, structurer l\'espace.', note: ''},
   {nom: 'Fraîcheur', court: 'rafraîchit l\'air', desc: 'L\'eau migre par capillarité dans la céramique et rafraîchit l\'air en s\'évaporant.',
-    note: 'Terre poreuse non émaillée, petit réservoir en haut de la zone. Plus efficace près d\'une entrée d\'air. À prévoir : une arrivée d\'eau.'},
+    note: 'En terre cuite non émaillée (la seule matière assez poreuse), avec un petit réservoir en haut de la zone. Plus efficace près d\'une entrée d\'air et dans un air sec. À prévoir : une arrivée d\'eau.'},
   {nom: 'Lumière', court: 'éclaire et projette', desc: 'Des LED intégrées font briller la pièce et projettent son motif en ombres sur les murs.',
-    note: `Épaisseur d'au moins ${EP_LUM * 100} cm pour loger les LED. À prévoir : une alimentation électrique.`}];
+    note: `En porcelaine, la matière elle-même s'illumine ; dans les autres matières, la lumière ne passe que par les ajours. Épaisseur d'au moins ${EP_LUM * 100} cm pour loger les LED. À prévoir : une alimentation électrique.`}];
 const fnZone = (d, i) => d.fn?.[i] | 0;
 const matZone = (o, i) => o.decoupe.mt?.[i] || o.matiere;
 // deux zones voisines sont séparées par un cadre plein si leur motif, leur fonction ou leur matière diffèrent
@@ -330,7 +339,7 @@ function normaliserDecoupe(d, nm) {
   const n = nCellules(r), defaut = nm ? 1 : 0;
   r.cases = Array.isArray(d?.cases) && d.cases.length === n ? d.cases.map(v => (v | 0) >= 0 && (v | 0) <= nm ? v | 0 : defaut) : Array(n).fill(defaut);
   r.fn = Array.isArray(d?.fn) && d.fn.length === n ? d.fn.map(v => (v | 0) >= 0 && (v | 0) < FONCTIONS.length ? v | 0 : 0) : Array(n).fill(0);
-  r.mt = Array.isArray(d?.mt) && d.mt.length === n ? d.mt.map(v => v in MATIERES ? v : '') : Array(n).fill('');
+  r.mt = Array.isArray(d?.mt) && d.mt.length === n ? d.mt.map(matiereValide) : Array(n).fill('');
   return r;
 }
 /* ====================================================================
@@ -341,7 +350,7 @@ const DEF_OBJ = {...Object.fromEntries(NUM.map(s => [s.k, s.def])), ...FORME_DEF
 function normaliserObjet(o) {
   const r = {...DEF_OBJ, ...o};
   for (const s of NUM) { const v = +r[s.k]; r[s.k] = Number.isFinite(v) ? Math.min(s.max, Math.max(s.min, v)) : s.def; }
-  if (!(r.matiere in MATIERES)) r.matiere = 'gres';
+  r.matiere = matiereValide(r.matiere) || 'gres';
   if (r.sil === 'libre' && !(r.silPts && r.silPts.h?.length === NPTS && r.silPts.b?.length === NPTS)) r.sil = 'droit';
   if (r.sil !== 'libre' && !(r.sil in SIL)) r.sil = 'droit';
   r.silLisse = r.silLisse !== false; r.nom = String(r.nom || 'Claustra').slice(0, 40); if (r.type === 'Claustra droit') r.type = 'Claustra'; if (!TYPES.some(t => t[0] === r.type)) r.type = '';
@@ -362,7 +371,7 @@ function normaliserObjet(o) {
 /* Règles de fabrication : une zone Fraîcheur est toujours en terre poreuse */
 function regles(o) {
   const d = o.decoupe;
-  d.fn.forEach((f, i) => { if (f === 1 && !poreuse(matZone(o, i))) d.mt[i] = o.matiere === 'blanc' ? 'biscuit' : 'terre'; });
+  d.fn.forEach((f, i) => { if (f === 1 && !poreuse(matZone(o, i))) d.mt[i] = 'terre'; });
   d.mt = d.mt.map(m => m === o.matiere ? '' : m);
 }
 /* Types d'objets : on part toujours d'un objet plein, qu'on modèle, place, puis remplit de motifs */
@@ -899,7 +908,8 @@ function etapeForme(z) {
   majCtrl.push(() => aideSil.textContent = sel().sil === 'libre' ? 'Forme libre : tirez les points pour la retoucher, ou revenez à une silhouette ci-dessus.'
     : 'Pour une forme à vous, tirez les points du haut et du bas.');
   const b2 = bloc(z, 'Dimensions'); for (const s of DIM) controle(s, b2, sel, surChangement);
-  controle({k: 'matiere', type: 'select', label: 'Teinte', options: Object.fromEntries(Object.entries(MATIERES).map(([k, v]) => [k, v[0]]))}, b2, sel, surChangement);
+  controle({k: 'matiere', type: 'select', label: 'Matière', options: Object.fromEntries(Object.entries(MATIERES).map(([k, v]) => [k, v[0]]))}, b2, sel, surChangement);
+  const aideMat = el('p', 'aide'); b2.appendChild(aideMat); majCtrl.push(() => aideMat.textContent = MATIERES[sel().matiere][5]);
   const b3 = bloc(z, 'Forme et angles'); for (const s of ANGLES) controle(s, b3, sel, surChangement);
   const b5 = bloc(z, 'Votre espace', true);
   for (const s of PIECE) controle(s, b5, () => S.piece, surChangement);
@@ -940,10 +950,12 @@ function etapeMotifs(z) {
   for (const [k, [t, c]] of Object.entries(MATIERES)) {
     const b = el('button', '', `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;border:1px solid #0002;background:${hex(c)}"></i>${t}`);
     b.setAttribute('aria-pressed', matZone(o, zone) === k);
-    if (fn === 1 && !poreuse(k)) { b.disabled = true; b.title = 'Pour la fraîcheur, l\'eau doit traverser la matière : choisissez une terre poreuse.'; }
+    if (fn === 1 && !poreuse(k)) { b.disabled = true; b.title = 'Pour la fraîcheur, l\'eau doit traverser la matière : seule la terre cuite est assez poreuse.'; }
     b.onclick = () => choisirMatiereZone(k); pmp.appendChild(b);
   }
-  pm.appendChild(pmp); bf.appendChild(pm);
+  pm.appendChild(pmp); pm.appendChild(el('p', 'aide', MATIERES[matZone(o, zone)][5]));
+  if (fn === 2 && !translucide(matZone(o, zone))) boutons(pm, [['Passer cette zone en porcelaine (elle s\'illumine)', () => choisirMatiereZone('porcelaine')]]);
+  bf.appendChild(pm);
 
   const b2 = bloc(z, plusieurs ? 'Le motif de la zone' : 'Son motif');
   const pz = el('div', 'puces pinceaux'); pz.setAttribute('role', 'group'); pz.setAttribute('aria-label', 'Remplissage');
@@ -997,6 +1009,7 @@ function choisirFonction(f) {
   if (f !== 2 && S.nuit && !S.objets.some(x => x.decoupe.fn.includes(2))) { S.nuit = false; appliquerAmbiance(); }
   if (f === 1 && !poreuse(matZone(o, zone))) { regles(o); msg.push(`La zone passe en ${MATIERES[matZone(o, zone)][0].toLowerCase()} : l'eau doit pouvoir traverser la matière.`); }
   if (f === 2 && o.epaisseur < EP_LUM) { o.epaisseur = EP_LUM; msg.push(`Épaisseur portée à ${EP_LUM * 100} cm pour loger les LED.`); }
+  if (f === 2 && !translucide(matZone(o, zone))) msg.push('En porcelaine, la zone elle-même s\'illuminerait.');
   if (f === 2 && !S.nuit) { S.nuit = true; appliquerAmbiance(); msg.push('Vue de nuit pour voir la lumière (☾ en haut pour revenir au jour).'); }
   regles(o); construireEtape(); surChangement(); memoriser(true);
   if (msg.length) toast(msg.join(' '));
@@ -1392,8 +1405,9 @@ function canvasMur(o) {
 function cartesZones(o) {
   const d = o.decoupe, us = [0, ...d.cx, 1], vs = [0, ...d.cy, 1], nc = us.length - 1;
   const W = 512, H = Math.max(16, Math.min(1024, Math.round(512 * o.hauteur / o.longueur)));
-  const coul = document.createElement('canvas'), lum = document.createElement('canvas'); coul.width = lum.width = W; coul.height = lum.height = H;
-  const cc = coul.getContext('2d'), cl = lum.getContext('2d'); cl.fillStyle = '#000'; cl.fillRect(0, 0, W, H);
+  const coul = document.createElement('canvas'), lum = document.createElement('canvas'), rug = document.createElement('canvas');
+  coul.width = lum.width = rug.width = W; coul.height = lum.height = rug.height = H;
+  const cc = coul.getContext('2d'), cl = lum.getContext('2d'), cr = rug.getContext('2d'); cl.fillStyle = '#000'; cl.fillRect(0, 0, W, H);
   let led = false;
   for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < nc; i++) {
     const k = j * nc + i, x = us[i] * W, y = H - vs[j + 1] * H, w = (us[i + 1] - us[i]) * W, h = (vs[j + 1] - vs[j]) * H;
@@ -1404,17 +1418,21 @@ function cartesZones(o) {
       cc.fillStyle = g;
     } else cc.fillStyle = '#' + c.getHexString();
     cc.fillRect(x - 1, y - 1, w + 2, h + 2);
-    if (fnZone(d, k) === 2) { cl.fillStyle = '#fff'; cl.fillRect(x, y, w, h); led = true; }
+    // rugosité (canal vert) : l'émail brille, la terre mouillée devient plus satinée
+    const ru = Math.round(255 * (fnZone(d, k) === 1 ? 0.6 : MATIERES[matZone(o, k)][3]));
+    cr.fillStyle = `rgb(0,${ru},0)`; cr.fillRect(x - 1, y - 1, w + 2, h + 2);
+    // LED : la porcelaine translucide s'illumine dans la masse, les autres matières seulement sur leurs flancs
+    if (fnZone(d, k) === 2) { const g = translucide(matZone(o, k)) ? 255 : 70; cl.fillStyle = `rgb(${g},${g},${g})`; cl.fillRect(x, y, w, h); led = true; }
   }
-  return {coul, lum: led ? lum : null};
+  return {coul, rug, lum: led ? lum : null};
 }
 function materiaux(o, r) {
-  const opts = {color: MATIERES[o.matiere][1], roughness: 0.75}, texs = [];
+  const opts = {color: MATIERES[o.matiere][1], roughness: MATIERES[o.matiere][3]}, texs = [];
   const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = renderer.capabilities.getMaxAnisotropy(); texs.push(t); return t; };
   if (aDesFonctions(o)) {
     const z = cartesZones(o), m = tex(z.coul); m.colorSpace = THREE.SRGBColorSpace;
-    Object.assign(opts, {color: 0xffffff, map: m});
-    if (z.lum) Object.assign(opts, {emissive: 0xffc078, emissiveMap: tex(z.lum), emissiveIntensity: S.nuit ? 0.55 : 0.1});
+    Object.assign(opts, {color: 0xffffff, map: m, roughness: 1, roughnessMap: tex(z.rug)});
+    if (z.lum) Object.assign(opts, {emissive: 0xffc078, emissiveMap: tex(z.lum), emissiveIntensity: S.nuit ? 0.8 : 0.1});
   }
   const plein = new THREE.MeshStandardMaterial(opts);
   if (r?.plein || !aDesAjours(o)) return {mats: [plein, plein], profondeur: null, texs};
