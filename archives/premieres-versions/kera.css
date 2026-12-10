@@ -1,0 +1,29 @@
+/* Kera Editions : base commune (couleurs, typographie, en-tête du site) */
+
+:root{
+  --encre:#1c1b19; --gris:#6f6a63; --cuivre:#a9805f; --ligne:#e7e2da;
+  --papier:#ffffff; --sable:#f4f0ea; --feuille:#f2f1ec;
+  --mono:'IBM Plex Mono', ui-monospace, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Urbanist',system-ui,sans-serif;font-weight:300;color:var(--encre);background:var(--papier)}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+
+/* ---------- En-tête du site ---------- */
+.site{display:flex;align-items:center;justify-content:space-between;padding:34px 11.5vw 40px}
+.logo{display:inline-flex;flex-direction:column;align-items:center;line-height:1}
+.logo b{font-family:'Josefin Sans',sans-serif;font-weight:200;font-size:58px;letter-spacing:.06em;margin-right:-.06em}
+.logo i{font-style:normal;display:block;border-top:1px solid var(--cuivre);margin-top:8px;padding-top:10px;width:100%;
+  text-align:center;font-size:14px;letter-spacing:.42em;margin-right:-.42em;color:var(--cuivre);font-weight:400}
+nav.menu{display:flex;align-items:center;gap:44px;font-size:19px}
+nav.menu a{padding-bottom:6px;border-bottom:1.5px solid transparent}
+nav.menu a.actif{border-color:var(--encre)}
+nav.menu a:hover{border-color:var(--ligne)}
+nav.menu svg{width:26px;height:30px;stroke:var(--encre);fill:none;stroke-width:1.6}
+
+
+/* accessibilité : focus visible au clavier */
+:focus-visible{outline:2px solid var(--cuivre);outline-offset:3px}
+.visuellement-cache{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

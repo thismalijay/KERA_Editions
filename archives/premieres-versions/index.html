@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier · Créer son projet · Kera Editions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@200;300;400;500&family=Josefin+Sans:wght@200;300&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="kera.css">
+<style>
+  body{font-size:17px}
+  .fil{padding:0 11.5vw;font-size:15px;color:var(--gris)}
+  .fil a{border-bottom:1px solid var(--ligne)} .fil a:hover{border-color:var(--encre)}
+
+  .atelier{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr);gap:5vw;padding:26px 11.5vw 40px;align-items:start}
+
+  /* ---------- Aperçu ---------- */
+  .scene{position:sticky;top:20px}
+  .vues{display:flex;gap:26px;margin-bottom:14px;font-size:15px}
+  .vues button{padding-bottom:4px;border-bottom:1.5px solid transparent;color:var(--gris)}
+  .vues button[aria-pressed=true]{color:var(--encre);border-color:var(--encre)}
+  .cadre{position:relative;aspect-ratio:1;background:var(--sable)}
+  .cadre canvas,#v3d{position:absolute;inset:0;width:100%;height:100%}
+  #v3d{display:none} #v3d canvas{display:block}
+  .calcul{position:absolute;right:16px;top:14px;font-size:13px;letter-spacing:.08em;color:var(--gris);opacity:0;transition:opacity .2s}
+  .calcul.on{opacity:1}
+  .mesure{position:absolute;left:16px;bottom:12px;font-size:13px;letter-spacing:.06em;color:var(--gris)}
+  .verdict{display:flex;align-items:flex-start;gap:12px;margin-top:18px;font-size:16px;line-height:1.5}
+  .verdict .pastille{flex:none;width:11px;height:11px;border-radius:50%;margin-top:6px;background:#7f9a6c}
+  .verdict.alerte .pastille{background:#c77a3a}
+  .verdict small{display:block;color:var(--gris);font-size:14.5px}
+
+  /* ---------- Panneau ---------- */
+  .panneau h1{font-weight:200;font-size:clamp(34px,3.2vw,48px);margin:0 0 6px}
+  .panneau .chapo{color:var(--gris);margin:0 0 30px;line-height:1.6}
+  .bloc{border-top:1px solid var(--ligne);padding:22px 0 8px}
+  .bloc > h2,.bloc summary{font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:var(--cuivre);font-weight:400;margin:0 0 18px}
+  .formes{display:flex;flex-wrap:wrap;gap:8px}
+  .formes button{padding:9px 16px;border:1px solid var(--ligne);font-size:15.5px;transition:border-color .2s,background .2s}
+  .formes button:hover{border-color:#cdbfae}
+  .formes button[aria-pressed=true]{border-color:var(--encre);background:var(--encre);color:#fff}
+
+  .reglage{margin-bottom:20px}
+  .reglage label,.reglage .titre{display:flex;justify-content:space-between;gap:12px;font-size:15.5px;margin-bottom:8px}
+  .reglage output{color:var(--gris);font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;cursor:pointer}
+  input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--encre)}
+  input[type=range]::-moz-range-track{height:1px;background:var(--encre)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--encre);margin-top:-7px;border:3px solid #fff;box-shadow:0 0 0 1px var(--encre)}
+  input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--encre);border:3px solid #fff;box-shadow:0 0 0 1px var(--encre)}
+  .choix{display:flex;flex-wrap:wrap;gap:6px 16px}
+  .choix button{font-size:15px;color:var(--gris);padding-bottom:3px;border-bottom:1px solid transparent}
+  .choix button[aria-pressed=true]{color:var(--encre);border-color:var(--encre)}
+  .case{display:flex !important;gap:10px;align-items:center;justify-content:flex-start !important;font-size:15.5px;cursor:pointer}
+  .case input{width:17px;height:17px;accent-color:var(--encre);margin:0}
+
+  .duo{display:flex;gap:10px;margin:4px 0 22px}
+  .bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border:1px solid var(--encre);font-size:15.5px;letter-spacing:.06em;transition:background .2s,color .2s}
+  .bouton:hover{background:var(--encre);color:#fff}
+  .bouton.plein{background:var(--encre);color:#fff;width:100%;text-transform:uppercase;letter-spacing:.14em;font-size:14.5px;padding:17px}
+  .bouton.plein:hover{background:#000}
+  .duo .bouton{flex:1}
+
+  details.bloc summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;margin-bottom:0;padding-bottom:16px}
+  details.bloc summary::-webkit-details-marker{display:none}
+  details.bloc summary::after{content:'+';font-size:20px;line-height:.8;color:var(--encre)}
+  details.bloc[open] summary::after{content:'–'}
+  details.bloc .contenu{padding-top:4px}
+  .controles{font-size:14.5px;color:var(--gris);line-height:1.8;margin:0 0 18px;padding:0;list-style:none}
+  .controles li::before{content:'·';margin-right:8px;color:var(--cuivre)}
+
+  .liens{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin-top:14px;font-size:15px}
+  .liens button{border-bottom:1px solid var(--ligne)} .liens button:hover{border-color:var(--encre)}
+  .message{min-height:24px;margin-top:12px;font-size:14.5px;color:var(--cuivre);text-align:center}
+
+  footer{padding:60px 11.5vw 50px;color:var(--gris);font-size:14.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;border-top:1px solid var(--ligne);margin-top:60px}
+  footer a{border-bottom:1px solid var(--ligne)}
+
+  @media (max-width:1100px){
+    .site{padding:24px 5vw;flex-wrap:wrap;gap:18px} nav.menu{gap:22px;font-size:16px;flex-wrap:wrap}
+    .fil{padding:0 5vw} .atelier{grid-template-columns:1fr;padding:20px 5vw} .scene{position:static}
+    footer{padding:40px 5vw}
+  }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script src="moteur.js"></script>
+<script src="kera.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<header class="site">
+  <a class="logo" href="#" aria-label="Kera Editions, accueil"><b>KERA</b><i>EDITIONS</i></a>
+  <nav class="menu" aria-label="Menu principal">
+    <a href="#">Accueil</a>
+    <a href="#">Maison Kéra</a>
+    <a href="#">Edition</a>
+    <a href="projet.html" class="actif" aria-current="page">Créer son projet</a>
+    <a href="#">Contact</a>
+    <a href="#" aria-label="Panier"><svg viewBox="0 0 26 30" aria-hidden="true"><path d="M3 9h20l-1.2 19H4.2z"/><path d="M8.5 11V6.5a4.5 4.5 0 0 1 9 0V11"/></svg></a>
+  </nav>
+</header>
+
+<div class="fil"><a href="projet.html">← Toutes les formes</a> &nbsp;/&nbsp; Atelier</div>
+
+<main class="atelier">
+  <section class="scene" aria-label="Aperçu de la pièce">
+    <div class="vues" role="group" aria-label="Type d'aperçu">
+      <button id="bt2d" aria-pressed="true">Face</button>
+      <button id="bt3d" aria-pressed="false">Relief 3D</button>
+    </div>
+    <div class="cadre" id="stage">
+      <canvas id="c2d" role="img" aria-label="Dessin de la pièce"></canvas>
+      <div id="v3d"></div>
+      <div class="calcul" id="busy" aria-hidden="true">calcul…</div>
+      <div class="mesure" id="mesure"></div>
+    </div>
+    <div class="verdict" id="verdict" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="panneau" aria-label="Réglages de la pièce">
+    <h1>Votre pièce</h1>
+    <p class="chapo">Choisissez une forme, réglez l'essentiel, puis téléchargez le fichier ou demandez un devis.</p>
+
+    <div class="bloc">
+      <h2 id="tForme">Forme</h2>
+      <div class="formes" id="formes" role="group" aria-labelledby="tForme"></div>
+    </div>
+
+    <div class="bloc">
+      <h2>L'essentiel</h2>
+      <div id="essentiel"></div>
+      <div class="duo">
+        <button class="bouton" id="btVarier">Varier</button>
+        <button class="bouton" id="btAlea">Nouvelle pièce</button>
+      </div>
+    </div>
+
+    <div class="bloc">
+      <h2>Dimensions</h2>
+      <div id="dimensions"></div>
+    </div>
+
+    <details class="bloc">
+      <summary>Tous les réglages</summary>
+      <div class="contenu" id="avances"></div>
+    </details>
+
+    <details class="bloc">
+      <summary>Fabrication</summary>
+      <div class="contenu">
+        <ul class="controles" id="controles"></ul>
+        <div id="fabrication"></div>
+      </div>
+    </details>
+
+    <div class="bloc">
+      <button class="bouton plein" id="btSTL">Télécharger le fichier 3D (STL)</button>
+      <div class="liens">
+        <button id="btSVG">Plan SVG</button>
+        <button id="btLien">Copier le lien</button>
+        <button id="btDevis">Demander un devis</button>
+      </div>
+      <div class="message" id="message" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Kera Editions · céramique imprimée</span>
+  <span>Autres explorations : <a href="tubes.html">colonnes torsadées</a> · <a href="espace.html">formes dans l'espace</a></span>
+</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+window.THREE = THREE;             // le moteur (moteur.js) s'en sert pour trianguler
+
+const $ = id => document.getElementById(id);
+const etat = {polylignes: [], resultat: null, maillage: null, vue: '2d', erreur: null};
+
+/* ---------- Adresse de la page = la pièce ---------- */
+function lireHash() {
+  try { const m = location.hash.match(/p=([^&]+)/); return m ? JSON.parse(decodeURIComponent(m[1])) : {style: 'vegetal'}; } catch { return {style: 'vegetal'}; }
+}
+function ecrireHash() { try { history.replaceState(null, '', '#p=' + encodeURIComponent(JSON.stringify(params))); } catch {} }
+const lienPiece = () => new URL('#p=' + encodeURIComponent(JSON.stringify(params)), location.href).href;
+let params = normaliser(lireHash());
+
+/* ====================================================================
+   PANNEAU : l'essentiel visible, le reste replié
+   ==================================================================== */
+const parCle = Object.fromEntries(SCHEMA.map(s => [s.k, s]));
+const DIMENSIONS = ['cote', 'epaisseur', 'brin'];
+const FAB = ['cadre', 'minBrin', 'minTrou', 'supprIlots', 'boucherTrous'];
+const majCtrl = [];
+let nId = 0;
+
+function controle(s, parent) {
+  const id = 'r' + (nId++), d = document.createElement('div'); d.className = 'reglage';
+  if (s.type === 'select') {
+    d.innerHTML = `<div class="titre" id="${id}">${libelle(s)}</div><div class="choix" role="group" aria-labelledby="${id}"></div>`;
+    for (const [v, t] of Object.entries(s.options)) {
+      const b = document.createElement('button'); b.textContent = v; b.title = t; b.setAttribute('aria-label', t);
+      b.onclick = () => { params[s.k] = v; majPanneau(); surChangement(); };
+      d.querySelector('.choix').appendChild(b);
+      majCtrl.push(() => b.setAttribute('aria-pressed', params[s.k] === v));
+    }
+  } else if (s.type === 'check') {
+    d.innerHTML = `<label class="case"><input type="checkbox"> ${libelle(s)}</label>`;
+    const el = d.querySelector('input');
+    el.onchange = () => { params[s.k] = el.checked; surChangement(); };
+    majCtrl.push(() => el.checked = params[s.k]);
+  } else {
+    d.innerHTML = `<label for="${id}"><span>${libelle(s)}</span><output for="${id}"></output></label><input type="range" id="${id}" min="${s.min}" max="${s.max}" step="${s.step}">`;
+    const el = d.querySelector('input'), out = d.querySelector('output');
+    el.oninput = () => { params[s.k] = arr(+el.value, s); out.textContent = params[s.k]; surChangement(); };
+    majCtrl.push(() => { el.value = params[s.k]; out.textContent = params[s.k]; });
+  }
+  parent.appendChild(d);
+}
+function construirePanneau() {
+  majCtrl.length = 0;
+  for (const id of ['essentiel', 'avances', 'dimensions', 'fabrication']) $(id).innerHTML = '';
+  const st = params.style, ess = ESSENTIELS[st] || [];
+  for (const k of ess) controle(parCle[k], $('essentiel'));
+  // tous les autres réglages de la famille, la rotation et les déformations
+  for (const s of SCHEMA) {
+    if (ess.includes(s.k) || DIMENSIONS.includes(s.k) || FAB.includes(s.k) || s.k === 'style') continue;
+    const famille = s.pour === st, deformation = s.g === 'Déformations' && (!s.pour || famille);
+    if (famille || s.k === 'rotation' || deformation) controle(s, $('avances'));
+  }
+  for (const k of DIMENSIONS) controle(parCle[k], $('dimensions'));
+  for (const k of FAB) controle(parCle[k], $('fabrication'));
+  majPanneau();
+}
+function construireFormes() {
+  for (const f of FAMILLES) {
+    const b = document.createElement('button'); b.textContent = f.nom; b.dataset.style = f.style;
+    b.onclick = () => changerForme(f.style);
+    $('formes').appendChild(b);
+  }
+}
+function majPanneau() {
+  majCtrl.forEach(f => f());
+  document.querySelectorAll('#formes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.style === params.style));
+}
+// dimensions, épaisseur de matière et fabrication suivent d'une pièce à l'autre
+const garderFab = p => { for (const k of FABRICATION.concat('brin')) p[k] = params[k]; return normaliser(p); };
+function changerForme(style) {
+  if (style === params.style) return;
+  params = garderFab({...DEFAUTS, style});
+  construirePanneau(); surChangement();
+}
+
+/* ---------- Varier / Nouvelle pièce ----------
+   On essaie quelques candidats (1,2 s au plus) et on garde le premier sans défaut,
+   sinon celui qui en a le moins : le public tombe presque toujours sur une pièce fabricable. */
+let recherche = false;
+const defauts = r => 100 * r.nbIlots + 5 * r.zonesFines.length + r.petitsTrous.length;
+async function chercher(candidat) {
+  if (recherche) return; recherche = true; $('busy').classList.add('on');
+  const t0 = performance.now(); let meilleur = null, min = Infinity;
+  for (let i = 0; i < 10 && performance.now() - t0 < 1200; i++) {
+    await new Promise(r => setTimeout(r, 0));
+    const p = garderFab(candidat());
+    let n; try { n = defauts(epaissir(genererMotif(p), {...p, supprIlots: false})); } catch { continue; }
+    if (n < min) { min = n; meilleur = p; }
+    if (!n) break;
+  }
+  recherche = false;
+  if (meilleur) { params = meilleur; majPanneau(); surChangement(); } else $('busy').classList.remove('on');
+}
+const graine = () => Math.floor(Math.random() * 1e6);
+const varierPiece = () => chercher(() => varier(params, graine(), 0.25));
+const nouvellePiece = () => chercher(() => tirer(params.style, graine()));
+
+/* ====================================================================
+   CALCUL : le dessin d'abord ; le volume 3D seulement quand on le demande
+   ==================================================================== */
+let minuterie = null;
+function surChangement() {
+  ecrireHash();
+  etat.maillage = null;
+  $('busy').classList.add('on');
+  clearTimeout(minuterie); minuterie = setTimeout(calculer2D, 90);
+}
+function calculer2D() {
+  try {
+    etat.polylignes = genererMotif(params);
+    etat.resultat = epaissir(etat.polylignes, params);
+    etat.erreur = null;
+  } catch (e) { etat.erreur = e; console.error(e); }
+  $('busy').classList.remove('on');
+  dessiner2D(); majVerdict();
+  if (etat.vue === '3d') maj3D();
+}
+function maillage() {
+  if (!etat.maillage && etat.resultat) etat.maillage = extruder(etat.resultat.pieces, params);
+  return etat.maillage;
+}
+
+/* ---------- Face : rendu argile + repères orange là où c'est à revoir ---------- */
+const c2d = $('c2d');
+function dessiner2D() {
+  const r = etat.resultat; if (!r || etat.vue !== '2d') return;
+  dessinerArgile(c2d, params, r, {marge: 0.07});
+  $('mesure').textContent = `${params.cote} × ${params.cote} mm · ${params.epaisseur} mm d'épaisseur`;
+  if (!(r.zonesFines.length || r.petitsTrous.length || r.pieces.some(pc => pc.ilot))) return;
+  const ctx = c2d.getContext('2d'), W = c2d.clientWidth, H = c2d.clientHeight;
+  const k = Math.min(W, H) * 0.86 / params.cote / SCALE, cx = W / 2, cy = H / 2;
+  const chemin = anneaux => { const p = new Path2D();
+    for (const a of anneaux) { a.forEach((q, i) => i ? p.lineTo(cx + q.X * k, cy - q.Y * k) : p.moveTo(cx + q.X * k, cy - q.Y * k)); p.closePath(); }
+    return p; };
+  ctx.fillStyle = 'rgba(199,122,58,.75)';
+  for (const pc of r.pieces) if (pc.ilot) ctx.fill(chemin([pc.outer, ...pc.holes]), 'evenodd');
+  if (r.zonesFines.length) ctx.fill(chemin(r.zonesFines));
+  ctx.strokeStyle = '#c77a3a'; ctx.lineWidth = 2;
+  for (const t of r.petitsTrous) {
+    let mx = 0, my = 0; t.forEach(q => { mx += q.X; my += q.Y; }); mx /= t.length; my /= t.length;
+    ctx.beginPath(); ctx.arc(cx + mx * k, cy - my * k, 9, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+/* ---------- Verdict en une phrase ---------- */
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+function problemes() {
+  const p = params, r = etat.resultat, l = [];
+  if (!r) return l;
+  if (p.brin < p.minBrin) l.push(`matière plus fine que ${p.minBrin} mm`);
+  if (r.nbIlots && !r.ilotsSupprimes) l.push(pluriel(r.nbIlots, 'partie') + ' détachée' + (r.nbIlots > 1 ? 's' : ''));
+  if (r.zonesFines.length) l.push(pluriel(r.zonesFines.length, 'passage') + ' trop fin' + (r.zonesFines.length > 1 ? 's' : ''));
+  if (r.petitsTrous.length) l.push(pluriel(r.petitsTrous.length, 'trou') + ' trop petit' + (r.petitsTrous.length > 1 ? 's' : ''));
+  return l;
+}
+function majVerdict() {
+  const v = $('verdict'), r = etat.resultat;
+  if (etat.erreur) { v.className = 'verdict alerte'; v.innerHTML = `<span class="pastille" aria-hidden="true"></span><span>Cette combinaison ne fonctionne pas. Essayez « Varier ».</span>`; return; }
+  if (!r) return;
+  const l = problemes(), ouv = Math.round(r.ouverture * 100);
+  v.className = 'verdict' + (l.length ? ' alerte' : '');
+  v.innerHTML = l.length
+    ? `<span class="pastille" aria-hidden="true"></span><span>À revoir avant fabrication : ${l.join(', ')}.<small>Les endroits concernés sont marqués en orange. « Varier » ou un peu plus d'épaisseur de matière règle souvent le problème.</small></span>`
+    : `<span class="pastille" aria-hidden="true"></span><span>Prête à fabriquer.<small>${ouv} % de jour, d'un seul tenant, sans passage trop fin.</small></span>`;
+  const p = params;
+  $('controles').innerHTML = [
+    r.nbIlots ? pluriel(r.nbIlots, 'partie') + ' détachée(s)' + (r.ilotsSupprimes ? ', retirée(s)' : '') : 'Pièce d\'un seul tenant',
+    r.zonesFines.length ? pluriel(r.zonesFines.length, 'passage') + ' sous ' + p.minBrin + ' mm' : 'Aucun passage sous ' + p.minBrin + ' mm',
+    r.petitsTrous.length ? pluriel(r.petitsTrous.length, 'trou') + ' sous ⌀ ' + p.minTrou + ' mm' : r.trousBouches ? pluriel(r.trousBouches, 'petit trou') + ' bouché(s)' : 'Aucun trou sous ⌀ ' + p.minTrou + ' mm',
+    `Part de jour : ${ouv} %`,
+  ].map(t => `<li>${t}</li>`).join('');
+}
+
+/* ---------- Relief 3D ---------- */
+let r3 = null;
+function init3D() {
+  const el = $('v3d');
+  const renderer = new THREE.WebGLRenderer({antialias: true});
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  el.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf4f0ea);
+  const camera = new THREE.PerspectiveCamera(32, 1, 1, 5000);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cfc2, 1.25));
+  const soleil = new THREE.DirectionalLight(0xfff6ea, 1.9); soleil.position.set(-0.7, 1, 1.2); scene.add(soleil);
+  const fond = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: 0xf1ece5}));
+  scene.add(fond);
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({color: 0xe6dccd, roughness: 0.9}));
+  scene.add(mesh);
+  r3 = {renderer, scene, camera, controls, mesh, fond, taille: null};
+  const boucle = () => { if (etat.vue === '3d') { controls.update(); renderer.render(scene, camera); } requestAnimationFrame(boucle); };
+  boucle();
+}
+function redim3D() {
+  if (!r3) return;
+  const el = $('v3d'), W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+  r3.renderer.setSize(W, H); r3.camera.aspect = W / H; r3.camera.updateProjectionMatrix();
+}
+function maj3D() {
+  if (!r3) init3D();
+  redim3D();
+  const m = maillage(); if (!m) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(m, 3));
+  geo.computeVertexNormals(); geo.translate(0, 0, -params.epaisseur / 2);
+  r3.mesh.geometry.dispose(); r3.mesh.geometry = geo;
+  const S = params.cote;
+  r3.fond.scale.set(S * 4, S * 4, 1); r3.fond.position.set(0, 0, -S * 0.6);
+  if (r3.taille !== S) {
+    r3.taille = S;
+    const dist = S * 0.72 / Math.tan(r3.camera.fov * Math.PI / 360);
+    r3.camera.position.copy(new THREE.Vector3(0.25, -0.35, 0.9).normalize().multiplyScalar(dist)); r3.controls.target.set(0, 0, 0);
+  }
+}
+function vue(v) {
+  etat.vue = v;
+  $('bt2d').setAttribute('aria-pressed', v === '2d'); $('bt3d').setAttribute('aria-pressed', v === '3d');
+  c2d.style.display = v === '2d' ? 'block' : 'none'; $('v3d').style.display = v === '3d' ? 'block' : 'none';
+  if (v === '3d') { $('busy').classList.add('on'); setTimeout(() => { maj3D(); $('busy').classList.remove('on'); }, 30); } else dessiner2D();
+}
+
+/* ====================================================================
+   FICHIERS, LIEN, DEVIS
+   ==================================================================== */
+function telecharger(contenu, type, nom) {
+  const url = URL.createObjectURL(new Blob([contenu], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const nomFichier = ext => `kera_${params.style}_${params.cote}mm.${ext}`;
+const dire = t => { $('message').textContent = t; };
+function exporterSTL() {
+  dire('Préparation du fichier…');
+  setTimeout(() => {
+    const m = maillage(); if (!m) return;
+    if (!verifierEtanche(m).etanche && !confirm('Le volume a de petits défauts de maillage. Télécharger quand même ?')) { dire(''); return; }
+    telecharger(versSTL(m), 'model/stl', nomFichier('stl'));
+    dire(problemes().length ? 'Fichier téléchargé. Attention : la pièce est à revoir avant fabrication.' : 'Fichier 3D téléchargé.');
+  }, 20);
+}
+async function copier(t, ok) {
+  try { await navigator.clipboard.writeText(t); dire(ok); } catch { prompt('Copiez ce lien :', t); }
+}
+$('btSTL').onclick = exporterSTL;
+$('btSVG').onclick = () => { if (etat.resultat) { telecharger(versSVG(etat.resultat.pieces, params), 'image/svg+xml', nomFichier('svg')); dire('Plan SVG téléchargé.'); } };
+$('btLien').onclick = () => copier(lienPiece(), 'Lien copié : il rouvre exactement cette pièce.');
+$('btDevis').onclick = () => copier(lienPiece(), 'Lien de votre pièce copié : collez-le dans votre message via la page Contact.');
+
+/* ====================================================================
+   DÉMARRAGE
+   ==================================================================== */
+$('bt2d').onclick = () => vue('2d'); $('bt3d').onclick = () => vue('3d');
+$('btVarier').onclick = varierPiece; $('btAlea').onclick = nouvellePiece;
+window.addEventListener('hashchange', () => { params = normaliser(lireHash()); construirePanneau(); surChangement(); });
+new ResizeObserver(() => { if (etat.vue === '2d') dessiner2D(); else redim3D(); }).observe($('stage'));
+construireFormes(); construirePanneau(); surChangement();
+
+// accès pour les tests depuis la console
+window.moucharabieh = {get params() { return params; }, get etat() { return etat; }, DEFAUTS, normaliser, genererMotif, genererOrganique, genererVagues, genererVegetal, genererMosaique, epaissir, extruder, verifierEtanche, versSTL, versSVG,
+  appliquer(p) { params = normaliser(p); construirePanneau(); surChangement(); }};
+</script>
+</body>
+</html>
