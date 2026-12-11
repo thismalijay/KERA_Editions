@@ -826,8 +826,8 @@ function coupes(a, b, n, bornes) {    // n morceaux réguliers ; une coupe se ca
 }
 const matAu = (o, x, z) => matZone(o, indexCellule(o.decoupe, x / o.longueur + 0.5, z / o.hauteur));
 const facteur = m => S.retrait ? agrandissement(m) : 1;
-function coupesMatiere(o) {           // deux matières ne cuisent pas ensemble : coupe obligatoire entre elles
-  const d = o.decoupe, nc = d.cx.length + 1, nr = d.cy.length + 1, m = k => matZone(o, k), fx = [], fz = [];
+function coupesMatiere(o) {           // deux matières, ou deux fonctions (Lumière, Fraîcheur…) : deux blocs, coupés à leur limite
+  const d = o.decoupe, nc = d.cx.length + 1, nr = d.cy.length + 1, m = k => matZone(o, k) + '|' + fnZone(d, k), fx = [], fz = [];
   for (let i = 1; i < nc; i++) if (Array.from({length: nr}, (_, j) => m(j * nc + i - 1) !== m(j * nc + i)).some(Boolean)) fx.push((d.cx[i - 1] - 0.5) * o.longueur);
   for (let j = 1; j < nr; j++) if (Array.from({length: nc}, (_, i) => m((j - 1) * nc + i) !== m(j * nc + i)).some(Boolean)) fz.push(d.cy[j - 1] * o.hauteur);
   return {fx, fz};
@@ -1020,7 +1020,7 @@ function piecesRondes(o, plan) {
 function preparerFour(o) {
   // toujours à taille réelle : ce sont les pièces de l'ouvrage ; chaque matière a son propre retrait
   const g = facteur(o.matiere), f = g, fPlat = (x, z) => facteur(matAu(o, x, z));
-  const plusieurs = o.decoupe.mt.some(m => m && m !== o.matiere);
+  const plusieurs = o.decoupe.mt.some(m => m && m !== o.matiere) || new Set(o.decoupe.fn.map((_, k) => fnZone(o.decoupe, k))).size > 1;
   let rond = o.arrondi > 0.3 && !plusieurs, plan = null;
   if (!rond && !plusieurs && !aDesAjours(o) && o.epaisseur >= 0.15) { const pr = planRond(o, f); if (pr.ok) { rond = true; plan = pr; } }
   plan ??= rond ? planRond(o, f) : planPlat(o, fPlat);
@@ -1033,7 +1033,8 @@ function preparerFour(o) {
     p.g = facteur(p.mat); p.e = encombrement(pointsDe(p.r.V), p.g); p.ok = tient(p.e);
   }
   const mats = [...new Set(res.pieces.map(p => p.mat))];
-  return {...res, g, f, mats, rond, large: !!plan.large, ok: res.pieces.every(p => p.ok)};
+  const fns = [...new Set(o.decoupe.fn.map((_, k) => fnZone(o.decoupe, k)))].filter(Boolean).map(k => FONCTIONS[k].nom);
+  return {...res, g, f, mats, fns: plusieurs ? fns : [], rond, large: !!plan.large, ok: res.pieces.every(p => p.ok)};
 }
 
 /* ---------- Archive zip (sans compression) ---------- */
@@ -1140,6 +1141,7 @@ function afficherFour(o, res) {
     res.manquent.length && `${res.manquent.length} jonction(s) trop ajourée(s) pour une clé : à coller ou à reprendre par Kera.`,
     res.sansPoche && 'Section trop fine pour un goujon : tranches à coller.',
     res.mats.length > 1 && `${res.mats.length} matières : chacune est imprimée et cuite à part, avec son propre retrait. La coupe passe à leur limite.`,
+    res.fns.length && `Zone ${res.fns.join(', ')} : imprimée en blocs à part, coupés à la limite de la zone, puis emboîtés au montage.`,
     res.cles.some(c => c.ep > 0.15) && 'Pièce épaisse : les clés sont longues ; Kera peut les remplacer par des goujons.'].filter(Boolean);
   dlg.querySelector('.four-liste').innerHTML = `<p class="resume"><strong>${n > 1 ? `${n} pièces` : '1 pièce'}</strong>${nbCles ? ` · ${nbCles} ${res.rond ? 'goujons' : 'clés'}` : ''}${res.plots ? ` · ${res.plots} plots` : ''}<br>
     Taille réelle (1:1). Four : Ø ${cm(FOUR.d)} × ${cm(FOUR.h)} cm. Cotes crues${S.retrait ? `, retrait compris : ${texteMats(res)}` : ''}.</p>
