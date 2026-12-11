@@ -210,6 +210,12 @@ const MATIERES = {
 const ANCIENNES = {blanc: 'faience', biscuit: 'terre', celadon: 'faience', anthracite: 'gres'};   // matières des anciens liens
 const matiereValide = k => k in MATIERES ? k : ANCIENNES[k] || '';
 const poreuse = k => !!MATIERES[k]?.[2], translucide = k => !!MATIERES[k]?.[4];
+/* Retrait total de l'argile (séchage + cuisson), en part de la cote crue. Ordres de grandeur usuels,
+   à caler avec les terres de Kera : terre cuite 6 à 8 %, faïence 7 à 9 %, grès 10 à 12 %, porcelaine 12 à 15 %.
+   Pour obtenir la cote finale, le fichier est agrandi de 1 / (1 − retrait) : de +8 % à +15 %. */
+const RETRAIT = {terre: 0.075, faience: 0.08, gres: 0.11, porcelaine: 0.13};
+const agrandissement = k => 1 / (1 - (RETRAIT[k] ?? 0.11));
+const pct = x => (x * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1}) + ' %';
 /* Ce que fait une zone. Valeurs provisoires (épaisseur LED) : à confirmer par Kera. */
 const EP_LUM = 0.06;
 const ICONES = {
@@ -674,8 +680,11 @@ function sceneVersSTL(liste, facteur) {
   const buf = new ArrayBuffer(84 + 50 * n), dv = new DataView(buf), cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
   const tete = 'Kera - murs dans l espace - mm'; for (let i = 0; i < tete.length; i++) dv.setUint8(i, tete.charCodeAt(i));
   dv.setUint32(80, n, true); let o = 84;
-  for (const {V, T} of liste) {
-    const P = i => [(V[i * 3] - cx) * facteur, (V[i * 3 + 1] - cy) * facteur, (V[i * 3 + 2] - zmin) * facteur];
+  for (const {V, T, g = 1} of liste) {
+    let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity, az = Infinity;
+    for (let i = 0; i < V.length; i += 3) { ax = Math.min(ax, V[i]); bx = Math.max(bx, V[i]); ay = Math.min(ay, V[i + 1]); by = Math.max(by, V[i + 1]); az = Math.min(az, V[i + 2]); }
+    const ox = (ax + bx) / 2, oy = (ay + by) / 2;
+    const P = i => [(ox + (V[i * 3] - ox) * g - cx) * facteur, (oy + (V[i * 3 + 1] - oy) * g - cy) * facteur, (az + (V[i * 3 + 2] - az) * g - zmin) * facteur];
     for (let t = 0; t < T.length; t += 3) {
       const a = P(T[t]), b = P(T[t + 1]), c = P(T[t + 2]);
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -700,7 +709,7 @@ function normaliserScene(d) {
   const e = d.etape | 0;                            // anciens liens : 4 étapes → 2
   return {piece, objets, sel, etape: e === 2 || e === 3 ? 2 : 1,
     echelle: ['1', '10', '20', '50', '100'].includes(d.echelle) ? d.echelle : '20',
-    resolution: RES[d.resolution] ? d.resolution : 'moyenne', perso: d.perso !== false, nuit: d.nuit === true};
+    resolution: RES[d.resolution] ? d.resolution : 'moyenne', perso: d.perso !== false, nuit: d.nuit === true, retrait: d.retrait !== false};
 }
 function lireScene() {
   try {
@@ -993,8 +1002,10 @@ function etapeMotifs(z) {
   const b3 = bloc(z, 'Finitions et fichiers', true);
   controle(CADRE, b3, () => sel().decoupe, surChangement);
   controle({k: 'echelle', type: 'select', label: 'Échelle des fichiers 3D', options: {'1': '1:1', '10': '1:10', '20': '1:20', '50': '1:50', '100': '1:100'}}, b3, () => S, surChangement);
-  boutons(b3, [['STL de la pièce', () => exporter(S.objets.map(o => rendus.get(o.id)?.r).filter(Boolean), 'scene')],
-    ['STL de ce claustra', () => { const r = rendus.get(sel().id)?.r; if (r) exporter([r], sel().nom.normalize('NFD').replace(/[^\w]+/g, '_')); }]]);
+  controle({k: 'retrait', type: 'check', label: 'Agrandir pour le retrait de la céramique'}, b3, () => S, () => { surChangement(); construireEtape(); });
+  b3.appendChild(el('p', 'aide', texteRetrait(sel())));
+  boutons(b3, [['STL de la pièce', () => exporter(S.objets, 'scene')],
+    ['STL de ce claustra', () => exporter([sel()], sel().nom.normalize('NFD').replace(/[^\w]+/g, '_'))]]);
   const p = el('a', 'bouton plein large', 'Présenter ce projet à Kera →'); p.href = $('btPresenter').href; p.id = 'btPresenter2'; p.style.marginTop = '16px';
   p.onclick = sauverApercu; z.appendChild(p);
   z.appendChild(el('p', 'aide', 'Votre projet complet est joint à la demande : Kera vous recontacte pour en parler.'));
@@ -1640,11 +1651,19 @@ function telecharger(contenu, type, nom) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 const suffixe = () => S.echelle === '1' ? 'reel' : '1-' + S.echelle;
-function exporter(liste, nom) {
+function texteRetrait(o) {
+  if (!S.retrait) return 'Fichier aux cotes finales : à n\'utiliser que pour une maquette dans une autre matière que l\'argile.';
+  const k = o.matiere, autres = [...new Set(o.decoupe.mt.filter(m => m && m !== k))];
+  return `En séchant puis à la cuisson, ${({gres: 'le grès', terre: 'la terre cuite', porcelaine: 'la porcelaine', faience: 'la faïence émaillée'})[k]} se rétracte d'environ ${pct(RETRAIT[k])} : le fichier est agrandi de ${pct(agrandissement(k) - 1)} pour que la pièce cuite ait les cotes prévues.`
+    + (autres.length ? ` Les zones en ${autres.map(m => `${MATIERES[m][0].toLowerCase()} (+${pct(agrandissement(m) - 1)})`).join(', ')} sont imprimées à part, avec leur propre marge : Kera les recalera.` : '')
+    + ' Valeurs à confirmer avec les terres de Kera.';
+}
+function exporter(objets, nom) {
+  const liste = objets.map(o => { const r = rendus.get(o.id)?.r; return r && {V: r.V, T: r.T, g: S.retrait ? agrandissement(o.matiere) : 1}; }).filter(Boolean);
   if (!liste.length) return;
   const mauvais = liste.filter(r => !etanche(r.V, r.T)).length;
   if (mauvais && !confirm(`${mauvais} volume(s) ne sont pas étanches. Exporter quand même ?`)) return;
-  telecharger(sceneVersSTL(liste, 1000 / +S.echelle), 'model/stl', `${nom}_${suffixe()}.stl`);
+  telecharger(sceneVersSTL(liste, 1000 / +S.echelle), 'model/stl', `${nom}_${suffixe()}${S.retrait ? '_avec-retrait' : ''}.stl`);
 }
 async function copierLien() {
   try { await navigator.clipboard.writeText(location.href); toast('Lien copié : il rouvre tout le projet.'); } catch { prompt('Copiez ce lien :', location.href); }
