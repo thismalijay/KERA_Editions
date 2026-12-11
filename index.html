@@ -16,6 +16,10 @@
 
 <main id="contenu">
   <section class="bandeau" id="bandeau" aria-label="Pièces de la maison" aria-roledescription="carrousel">
+    <img src="images/claustra-organique-gres.webp" alt="Claustra organique en grès brut, ses couches visibles, devant une salle de restaurant éclairée à la bougie" width="1248" height="832" decoding="async">
+    <img src="images/arche-geometrique.webp" alt="Arche en céramique ajourée d'un motif géométrique, dans un mur de zelliges verts" width="1248" height="832" loading="lazy" decoding="async">
+    <img src="images/claustra-bleu-emaille.webp" alt="Claustra ajouré émaillé bleu profond séparant deux salles de restaurant" width="1248" height="832" loading="lazy" decoding="async">
+    <img src="images/colonne-lumineuse.webp" alt="Colonne lumineuse faite de modules en céramique ambrée, au pied d'un escalier" width="1248" height="832" loading="lazy" decoding="async">
     <button class="fleche g" aria-label="Image précédente"><svg viewBox="0 0 22 40"><path d="M20 2 3 20l17 18"/></svg></button>
     <button class="fleche d" aria-label="Image suivante"><svg viewBox="0 0 22 40"><path d="M2 2l17 18L2 38"/></svg></button>
     <div class="points"></div>
@@ -42,6 +46,18 @@
       <div><p class="numero">MATIÈRE</p><h3>Murs et parements</h3><p>Des reliefs, des motifs et des textures qui donnent à un mur une présence, et à une marque ou à un lieu sa signature.</p></div>
       <div><p class="numero">ÉMOTION</p><h3>Pièces signature</h3><p>Luminaires, assises, colonnes, comptoirs d'accueil : la pièce dont vos hôtes et vos clients se souviennent.</p></div>
     </div>
+  </section>
+
+  <section class="texte" style="padding-top:0">
+    <h2>Des lieux qui ne ressemblent à aucun autre</h2>
+    <div class="galerie">
+      <figure class="haute"><img src="images/alcove-vegetale.webp" alt="Alcôve en terre cuite encadrant un panneau de porcelaine rétroéclairé à motif végétal, près d'une table dressée" width="864" height="1152" loading="lazy" decoding="async"><figcaption><strong>Alcôve végétale</strong>Terre cuite et porcelaine rétroéclairée</figcaption></figure>
+      <figure><img src="images/mur-ondule-emaille.webp" alt="Mur de colonnes ondulées émaillées bleu nuit dans un bar feutré, à côté d'un fauteuil en cuir" width="1248" height="832" loading="lazy" decoding="async"><figcaption><strong>Mur ondulé</strong>Faïence émaillée · bar et salon</figcaption></figure>
+      <figure><img src="images/paroi-porcelaine-lumiere.webp" alt="Paroi ondulée en porcelaine blanche, percée de petits trous où passe la lumière" width="1248" height="832" loading="lazy" decoding="async"><figcaption><strong>Paroi de lumière</strong>Porcelaine · la lumière passe par la matière</figcaption></figure>
+      <figure><img src="images/claustra-bleu-emaille.webp" alt="Claustra ajouré émaillé bleu profond séparant deux salles de restaurant" width="1248" height="832" loading="lazy" decoding="async"><figcaption><strong>Claustra émaillé</strong>Grès émaillé bleu · entre deux salles</figcaption></figure>
+      <figure><img src="images/colonne-lumineuse.webp" alt="Colonne lumineuse faite de modules en céramique ambrée, au pied d'un escalier" width="1248" height="832" loading="lazy" decoding="async"><figcaption><strong>Colonne lumineuse</strong>Modules ambrés éclairés · hall</figcaption></figure>
+    </div>
+    <p class="mention">Visions d'ambiance : images d'intention créées pour imaginer les lieux possibles avec nos pièces.</p>
   </section>
 
   <section class="appel" aria-label="Créer son projet">
@@ -89,11 +105,9 @@
 <script src="site.js"></script>
 <script>
   // le bandeau montre des pièces dessinées par l'atelier, en gros plan
-  const pieces = [tirer('vagues', 4), tirer('vegetal', 3), tirer('mosaique', 9), tirer('organique', 12)];
+  // le bandeau : des lieux imaginés avec la céramique de l'atelier
   const bandeau = document.getElementById('bandeau');
-  const toiles = pieces.map(p => { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); bandeau.prepend(c); return c; }).reverse();
-  bandeauDefilant(bandeau, toiles);
-  pieces.forEach((p, i) => rendreDans(toiles[i], p, {marge: -0.6, fond1: '#efe9e0', fond2: '#e2d9cc'}));
+  bandeauDefilant(bandeau, [...bandeau.querySelectorAll('img')]);
   rendreDans(document.getElementById('appel'), tirer('hankin', 21), {marge: 0.1});
 </script>
 </body>
