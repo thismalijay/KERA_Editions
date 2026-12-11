@@ -61,6 +61,17 @@
   .rotation button{width:40px;height:40px;border-radius:50%;background:#fff;border:1px solid var(--ligne);font-size:19px;line-height:1;box-shadow:0 1px 4px #0001}
   .rotation button:hover{border-color:var(--encre)}
   .toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--encre);color:#fff;font:14px Outfit,sans-serif;padding:9px 16px;display:flex;gap:16px;align-items:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:3;white-space:nowrap}
+  dialog.four{width:min(1120px,94vw);height:min(740px,92vh);border:0;padding:0;box-shadow:0 12px 48px #0004;flex-direction:column;color:var(--encre)}
+  dialog.four[open]{display:flex} dialog.four::backdrop{background:#1d1e2077}
+  .four-tete{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-bottom:1px solid var(--ligne)}
+  .four-tete h2{font:500 19px Outfit,sans-serif;margin:0} .four-tete .fermer{font-size:28px;line-height:1;padding:0 6px}
+  .four-corps{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+  .four-vue{position:relative;min-height:0} .four-vue canvas{display:block;width:100%;height:100%}
+  .four-liste{overflow-y:auto;padding:14px 18px;border-left:1px solid var(--ligne);font-size:13.5px}
+  .four-liste table{width:100%;border-collapse:collapse;margin-top:8px} .four-liste td{padding:5px 4px 5px 0;border-bottom:1px solid var(--ligne)}
+  .four-liste td:last-child{text-align:right;white-space:nowrap} .four-liste .resume{margin:0 0 8px}
+  .four-pied{display:flex;gap:16px;align-items:center;padding:12px 20px;border-top:1px solid var(--ligne)} .four-pied .aide{margin:0;flex:1}
+  .four .ok{color:var(--ok)} .four .ko{color:var(--alerte)}
   .toast.on{opacity:1;pointer-events:auto} .toast button{color:#e6cdb4;text-decoration:underline}
   .toast{width:max-content;max-width:calc(100% - 28px);line-height:1.35;white-space:normal}
   .aide{font-size:13.5px;color:var(--gris);margin:6px 0 12px}
@@ -473,7 +484,7 @@ function booleen(type, subj, clip, fs = FT.pftNonZero, fc = FT.pftNonZero, arbre
   c.Execute(type, sol, fs, fc); return sol;
 }
 /** matiere(claustra) → arbre Clipper de la face (x = largeur, y = hauteur, en unités UC) */
-function matiere(o) {
+function matiere(o, ajouts = []) {
   const L = o.longueur, H = o.hauteur, f = profil(o), d = o.decoupe, us = [0, ...d.cx, 1], vs = [0, ...d.cy, 1], nc = us.length - 1;
   const X = u => Math.round((u - 0.5) * L * UC), Y = v => Math.round(v * H * UC);
   const rect = (u0, v0, u1, v1) => [{X: X(u0), Y: Y(v0)}, {X: X(u1), Y: Y(v0)}, {X: X(u1), Y: Y(v1)}, {X: X(u0), Y: Y(v1)}];
@@ -507,6 +518,7 @@ function matiere(o) {
     co.AddPath(sil, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon); co.Execute(interieur, -c * UC);
     morceaux.push(...booleen(CT.ctDifference, [sil], interieur));
   }
+  morceaux.push(...ajouts);
   const tout = booleen(CT.ctUnion, morceaux, []);
   return booleen(CT.ctIntersection, tout, [sil], FT.pftNonZero, FT.pftNonZero, true);
 }
@@ -557,8 +569,10 @@ function raffiner(P, F, pas) {
   }
   return {P, F};
 }
-function construirePlein(o) {
-  const polys = exPolygones(matiere(o)), E = o.epaisseur, deforme = estDeforme(o);
+function construirePlein(o) { return extruder(o, exPolygones(matiere(o))); }
+/** extruder(objet, faces) : faces 2D (unités Clipper) → volume ; brut : sans recaler la base au sol (morceaux d'une même pièce) */
+function extruder(o, polys, brut = false) {
+  const E = o.epaisseur, deforme = estDeforme(o);
   // forme déformée : triangles de quelques centimètres au plus, pour que la surface suive la courbure
   const pas = deforme ? Math.min(0.035, Math.max(0.012, Math.max(o.longueur, o.hauteur) / 90)) * UC : 0;
   const loc = [];                                   // triangles en coordonnées locales (x, y = épaisseur, z = hauteur)
@@ -590,8 +604,9 @@ function construirePlein(o) {
     const [x, y, z] = D(loc[i], loc[i + 1], loc[i + 2]);
     V[i] = x * cz - y * sz + o.posX; V[i + 1] = x * sz + y * cz + o.posY; V[i + 2] = z;
   }
-  let zmin = Infinity; for (let i = 2; i < V.length; i += 3) zmin = Math.min(zmin, V[i]);
-  for (let i = 2; i < V.length; i += 3) V[i] += o.posZ - zmin;
+  let zmin = Infinity;
+  if (!brut) { for (let i = 2; i < V.length; i += 3) zmin = Math.min(zmin, V[i]);
+    for (let i = 2; i < V.length; i += 3) V[i] += o.posZ - zmin; }
   // mesures ; si le volume sort négatif, on retourne toutes les faces
   let vol = 0, aire = 0, xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity, zmx = -Infinity; zmin = Infinity;
   for (let i = 0; i < V.length; i += 9) {
@@ -673,6 +688,395 @@ function etanche(V, T) {
   for (const [kk, n] of ar) { const u = Math.floor(kk / B), w = kk % B; if (n !== 1 || ar.get(w * B + u) !== 1) mauvaises++; }
   return mauvaises === 0;
 }
+/* ====================================================================
+   DÉCOUPE POUR LE FOUR
+   Une pièce imprimée doit tenir dans le four : 90 cm de diamètre, 1 m de haut, en cote crue (retrait compris).
+   Pièces plates (claustras, paravents, arches…) : la face est découpée en grille AVANT l'extrusion, chaque morceau
+   est extrudé seul et reste un volume fermé ; les coupes se calent sur les limites de zones, où le cadre est déjà plein.
+   Le long de chaque coupe, une bande pleine porte des mortaises en double queue d'aronde : une clé papillon, glissée
+   par l'avant à cheval sur deux morceaux, les verrouille. Cela marche aussi sur les formes courbes ou ondulées.
+   Pièces rondes (colonnes, totems) : tranches horizontales, percées au centre pour un goujon.
+   ==================================================================== */
+const FOUR = {d: 0.90, h: 1.00, marge: 0.02};
+const JONC = {bande: 0.04, cle: 0.025, col: 0.009, tete: 0.016, jeu: 0.0015, ecart: 0.3, bord: 0.04, goujon: 0.01, prof: 0.05};
+const LIM_D = FOUR.d - FOUR.marge, LIM_H = FOUR.h - FOUR.marge;
+
+function silhouetteUC(o) {
+  const L = o.longueur, H = o.hauteur, f = profil(o), n = 240, sil = [];
+  for (let i = 0; i <= n; i++) sil.push({X: Math.round((i / n - 0.5) * L * UC), Y: Math.round(f(i / n)[1] * H * UC)});
+  for (let i = n; i >= 0; i--) sil.push({X: Math.round((i / n - 0.5) * L * UC), Y: Math.round(f(i / n)[0] * H * UC)});
+  if (ClipperLib.Clipper.Area(sil) < 0) sil.reverse();
+  return sil;
+}
+const rectUC = (x0, z0, x1, z1) => [{X: Math.round(x0 * UC), Y: Math.round(z0 * UC)}, {X: Math.round(x1 * UC), Y: Math.round(z0 * UC)},
+  {X: Math.round(x1 * UC), Y: Math.round(z1 * UC)}, {X: Math.round(x0 * UC), Y: Math.round(z1 * UC)}];
+const aireChemins = ch => ch.reduce((s, r) => s + ClipperLib.Clipper.Area(r), 0);
+function decaler(ch, d) {
+  const co = new ClipperLib.ClipperOffset(2, 0.25 * UC), sol = new ClipperLib.Paths();
+  co.AddPaths(ch, ClipperLib.JoinType.jtMiter, ClipperLib.EndType.etClosedPolygon); co.Execute(sol, d * UC); return sol;
+}
+function diametreMin(P) {            // diamètre du plus petit cercle contenant les points, vus de dessus (Welzl sur l'enveloppe)
+  const h = enveloppe(P.map(p => ({X: p[0], Y: p[1]}))).map(p => [p.X, p.Y]);
+  let cx = 0, cy = 0, r = -1;
+  const dans = p => Math.hypot(p[0] - cx, p[1] - cy) <= r + 1e-9;
+  const deux = (a, b) => { cx = (a[0] + b[0]) / 2; cy = (a[1] + b[1]) / 2; r = Math.hypot(a[0] - cx, a[1] - cy); };
+  const trois = (a, b, c) => {
+    const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    if (Math.abs(d) < 1e-12) { const l = (u, w) => Math.hypot(u[0] - w[0], u[1] - w[1]);
+      const pr = [[a, b], [a, c], [b, c]].sort((u, w) => l(...w) - l(...u))[0]; deux(...pr); return; }
+    const A = a[0] ** 2 + a[1] ** 2, B = b[0] ** 2 + b[1] ** 2, C = c[0] ** 2 + c[1] ** 2;
+    cx = (A * (b[1] - c[1]) + B * (c[1] - a[1]) + C * (a[1] - b[1])) / d;
+    cy = (A * (c[0] - b[0]) + B * (a[0] - c[0]) + C * (b[0] - a[0])) / d;
+    r = Math.hypot(a[0] - cx, a[1] - cy);
+  };
+  for (let i = 0; i < h.length; i++) if (!dans(h[i])) { cx = h[i][0]; cy = h[i][1]; r = 0;
+    for (let j = 0; j < i; j++) if (!dans(h[j])) { deux(h[i], h[j]);
+      for (let k = 0; k < j; k++) if (!dans(h[k])) trois(h[i], h[j], h[k]); } }
+  return 2 * Math.max(0, r);
+}
+function encombrement(pts, f) {      // pièce posée comme dans la pose ; f : du mètre du modèle à la cote crue imprimée
+  let zmin = Infinity, zmax = -Infinity;
+  for (const p of pts) { if (p[2] < zmin) zmin = p[2]; if (p[2] > zmax) zmax = p[2]; }
+  return {h: (zmax - zmin) * f, d: diametreMin(pts) * f};
+}
+const tient = e => e.h <= LIM_H && e.d <= LIM_D;
+function pointsDe(V) { const P = []; for (let i = 0; i < V.length; i += 3) P.push([V[i], V[i + 1], V[i + 2]]); return P; }
+function ajouteur(tri) {             // triangle orienté : sa normale va dans le sens « dir »
+  return (a, b, c, dir) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    tri.push(...(n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2] < 0 ? [a, c, b] : [a, b, c]));
+  };
+}
+function soupe(tri, place) {         // liste de sommets → {V, T} (avec la mise en place « place » éventuelle)
+  const V = new Float64Array(tri.length * 3);
+  tri.forEach((p, q) => { const [x, y, z] = place ? place(p) : p; V[q * 3] = x; V[q * 3 + 1] = y; V[q * 3 + 2] = z; });
+  return {V, T: Uint32Array.from({length: tri.length}, (_, i) => i)};
+}
+function decalerZ(liste, dz) { for (const r of liste) for (let i = 2; i < r.V.length; i += 3) r.V[i] += dz; }
+function zminDe(liste) { let z = Infinity; for (const r of liste) for (let i = 2; i < r.V.length; i += 3) if (r.V[i] < z) z = r.V[i]; return z; }
+
+/* ---------- Pièces plates ---------- */
+function coupes(a, b, n, bornes) {    // n morceaux réguliers ; une coupe se cale sur une limite de zone proche
+  const pas = (b - a) / n, out = [a];
+  for (let k = 1; k < n; k++) {
+    let c = a + pas * k;
+    const p = bornes.filter(x => Math.abs(x - c) < pas * 0.2).sort((u, w) => Math.abs(u - c) - Math.abs(w - c))[0];
+    if (p !== undefined && p - out[out.length - 1] > pas * 0.5) c = p;
+    out.push(c);
+  }
+  out.push(b); return out;
+}
+const celluleUC = (xs, zs, i, j) => rectUC(i ? xs[i] : xs[0] - 1, j ? zs[j] : zs[0] - 1,
+  i < xs.length - 2 ? xs[i + 1] : xs[xs.length - 1] + 1, j < zs.length - 2 ? zs[j + 1] : zs[zs.length - 1] + 1);
+function mesurerPlat(o, sil, xs, zs, f) {
+  const D = creerDeformation(o), e2 = o.epaisseur / 2, out = [];
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) {
+    const cel = booleen(CT.ctIntersection, [sil], [celluleUC(xs, zs, i, j)]);
+    if (aireChemins(cel) < (0.01 * UC) ** 2) continue;
+    const pts = [];
+    for (const r of cel) for (const q of densifier(r, 0.02 * UC)) for (const y of [-e2, e2]) pts.push(D(q.X / UC, y, q.Y / UC));
+    const e = encombrement(pts, f);
+    out.push({i, j, ...e, lx: (xs[i + 1] - xs[i]) * f, ok: tient(e)});
+  }
+  return out;
+}
+function planPlat(o, f) {           // la grille qui tient dans le four avec le moins de pièces
+  const L = o.longueur, H = o.hauteur, sil = silhouetteUC(o);
+  const bx = o.decoupe.cx.map(u => (u - 0.5) * L), bz = o.decoupe.cy.map(v => v * H);
+  let best = null, dernier = null;
+  for (let nz = 1; nz <= 40; nz++) {
+    if (best && nz >= best.n) break;
+    let hPrec = Infinity;
+    for (let nx = 1; nx <= 80; nx++) {
+      if (best && nx * nz >= best.n) break;
+      const xs = coupes(-L / 2, L / 2, nx, bx), zs = coupes(0, H, nz, bz), cel = mesurerPlat(o, sil, xs, zs, f), ko = cel.filter(c => !c.ok);
+      dernier = {xs, zs};
+      if (!ko.length) { best = {n: nx * nz, xs, zs}; break; }
+      const h = Math.max(...ko.map(c => c.h));
+      if (ko.every(c => c.d <= LIM_D) && h >= hPrec - 1e-3) break;        // trop haut, et couper en largeur n'y change rien
+      hPrec = h;
+    }
+  }
+  return best ? {xs: best.xs, zs: best.zs, sil, ok: true} : {...dernier, sil, ok: false};
+}
+function papillon(cx, cz, vertical) {   // la clé à cheval sur une coupe ; vertical : la coupe est verticale (x = cx)
+  const d = JONC.cle, T = JONC.tete, C = JONC.col;
+  const P = [[-d, -T], [-d, T], [0, C], [d, T], [d, -T], [0, -C]].map(([n, t]) => vertical
+    ? {X: Math.round((cx + n) * UC), Y: Math.round((cz + t) * UC)} : {X: Math.round((cx + t) * UC), Y: Math.round((cz + n) * UC)});
+  if (ClipperLib.Clipper.Area(P) < 0) P.reverse();
+  return P;
+}
+function intervalles(sil, x0, z0, x1, z1, vertical) {   // où la coupe traverse la silhouette
+  return booleen(CT.ctIntersection, [sil], [rectUC(x0, z0, x1, z1)]).map(r => {
+    const v = r.map(q => (vertical ? q.Y : q.X) / UC); return [Math.min(...v), Math.max(...v)];
+  });
+}
+function piecesPlates(o, plan) {
+  const {xs, zs, sil} = plan, L = o.longueur, H = o.hauteur, b = JONC.bande, eps = 1e-4;
+  const bandes = [];
+  for (let i = 1; i < xs.length - 1; i++) bandes.push(rectUC(xs[i] - b, -1, xs[i] + b, H + 1));
+  for (let j = 1; j < zs.length - 1; j++) bandes.push(rectUC(-L, zs[j] - b, L, zs[j] + b));
+  const F = ClipperLib.Clipper.PolyTreeToPaths(matiere(o, bandes));
+  const cles = [], manquent = [];
+  const poser = (a, c, fixe, vertical) => {
+    let n = 0;
+    const lg = c - a, utile = lg - 2 * JONC.bord, k = Math.max(1, Math.round(utile / JONC.ecart));
+    const pos = utile >= 0 ? Array.from({length: k}, (_, q) => a + JONC.bord + utile * (q + 0.5) / k)
+      : lg >= 2 * JONC.tete + 0.02 ? [(a + c) / 2] : [];
+    for (const p of pos) {
+      const [x, z] = vertical ? [fixe, p] : [p, fixe], poly = papillon(x, z, vertical), test = decaler([poly], JONC.jeu + 0.006);
+      if (aireChemins(booleen(CT.ctIntersection, F, test)) >= 0.97 * aireChemins(test)) { cles.push({poly, x, z, vertical}); n++; }
+    }
+    return n;
+  };
+  for (let i = 1; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++)
+    for (const [a, c] of intervalles(sil, xs[i] - eps, zs[j], xs[i] + eps, zs[j + 1], true)) if (c - a > 0.01 && !poser(a, c, xs[i], true)) manquent.push([xs[i], (a + c) / 2]);
+  for (let j = 1; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++)
+    for (const [a, c] of intervalles(sil, xs[i], zs[j] - eps, xs[i + 1], zs[j] + eps, false)) if (c - a > 0.01 && !poser(a, c, zs[j], false)) manquent.push([(a + c) / 2, zs[j]]);
+  const Fc = cles.length ? booleen(CT.ctDifference, F, decaler(cles.map(c => c.poly), JONC.jeu)) : F;
+  const pieces = [];
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) {
+    const polys = exPolygones(booleen(CT.ctIntersection, Fc, [celluleUC(xs, zs, i, j)], FT.pftNonZero, FT.pftNonZero, true))
+      .filter(p => Math.abs(aireInt(p.outer)) > (0.004 * UC) ** 2);
+    if (!polys.length) continue;
+    pieces.push({nom: `R${j + 1}-C${i + 1}`, i, j, r: extruder(o, polys, true)});
+  }
+  // les clés dans la forme, pour l'aperçu ; leur épaisseur locale pour les fichiers
+  const D = creerDeformation(o), e2 = o.epaisseur / 2;
+  for (const c of cles) {
+    c.r = extruder(o, [{outer: c.poly, holes: []}], true);
+    const a = D(c.x, -e2, c.z), d = D(c.x, e2, c.z);
+    c.ep = Math.max(0.005, Math.round((Math.hypot(a[0] - d[0], a[1] - d[1], a[2] - d[2]) - 0.001) * 1000) / 1000);
+  }
+  const dz = o.posZ - zminDe(pieces.map(p => p.r));
+  decalerZ([...pieces.map(p => p.r), ...cles.map(c => c.r)], dz);
+  // fichiers des clés : une clé à plat par épaisseur
+  const parEp = new Map(); for (const c of cles) parEp.set(c.ep, (parEp.get(c.ep) || 0) + 1);
+  const neutre = {...o, cintreP: 0, cintreE: 0, ondeAmp: 0, torsionV: 0, torsionL: 0, ventre: 0, ventreH: 0, effL: 1, effE: 1, rotZ: 0, posX: 0, posY: 0, posZ: 0};
+  const accessoires = [...parEp].map(([ep, n]) => ({nom: `cle-papillon_ep${Math.round(ep * 1000)}mm`, n,
+    libelle: `Clé papillon, ép. ${(ep * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1})} cm`,
+    r: extruder({...neutre, epaisseur: ep}, [{outer: papillon(0, 0, true), holes: []}])}));
+  return {pieces, cles, accessoires, manquent};
+}
+
+/* ---------- Pièces rondes : tranches et goujons ---------- */
+function anneauRond(o, N) {
+  const L = o.longueur, E = o.epaisseur, haut = demiContour(L / 2, E / 2, o.arrondi, N);
+  return haut.concat(haut.slice(1, N).reverse().map(([x, y]) => [x, -y]));
+}
+function mesurerRond(o, ts, f) {
+  const L = o.longueur, H = o.hauteur, an = anneauRond(o, 48), prof = profil(o), bh = an.map(([x]) => prof(x / L + 0.5)), D = creerDeformation(o), out = [];
+  for (let s = 0; s < ts.length - 1; s++) {
+    const pts = [];
+    for (let q = 0; q <= 10; q++) { const t = ts[s] + (ts[s + 1] - ts[s]) * q / 10;
+      an.forEach(([x, y], i) => pts.push(D(x, y, H * (bh[i][0] + (bh[i][1] - bh[i][0]) * t)))); }
+    const e = encombrement(pts, f); out.push({j: s, ...e, ok: tient(e)});
+  }
+  return out;
+}
+function planRond(o, f) {
+  for (let n = 1; n <= 40; n++) {
+    const ts = Array.from({length: n + 1}, (_, k) => k / n), cel = mesurerRond(o, ts, f);
+    if (cel.every(c => c.ok)) return {ts, ok: true};
+    if (!cel.some(c => c.h > LIM_H)) return {ts, ok: false, large: true};       // trop large : trancher n'y change rien
+  }
+  return {ts: Array.from({length: 41}, (_, k) => k / 40), ok: false};
+}
+function trancheRonde(o, t0, t1, poche0, poche1) {
+  const L = o.longueur, E = o.epaisseur, H = o.hauteur, an = anneauRond(o, 96), R = an.length;
+  const prof = profil(o), bh = an.map(([x]) => prof(x / L + 0.5)), b0 = prof(0.5), tri = [], pousser = ajouteur(tri);
+  const zt = (b, t) => H * (b[0] + (b[1] - b[0]) * t), anneauA = t => an.map(([x, y], i) => [x, y, zt(bh[i], t)]);
+  const K = Math.max(2, Math.ceil((t1 - t0) * H / 0.02));
+  let A = anneauA(t0);
+  for (let k = 1; k <= K; k++) {
+    const B = anneauA(t0 + (t1 - t0) * k / K);
+    for (let i = 0; i < R; i++) { const i1 = (i + 1) % R, m = [A[i][0] + A[i1][0], A[i][1] + A[i1][1], 0];
+      pousser(A[i], A[i1], B[i1], m); pousser(A[i], B[i1], B[i], m); }
+    A = B;
+  }
+  const rp = JONC.goujon + JONC.jeu, M = 28;
+  const cap = (t, s, trou) => {        // s = +1 dessus, −1 dessous ; trou : perçage du goujon
+    const bord = anneauA(t), zc = zt(b0, t), v2 = P => P.map(p => new THREE.Vector2(p[0], p[1]));
+    const cercle = trou ? Array.from({length: M}, (_, m) => [rp * Math.cos(2 * Math.PI * m / M), rp * Math.sin(2 * Math.PI * m / M), zc]) : [];
+    const tous = bord.concat(cercle);
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(v2(bord), trou ? [v2(cercle)] : [])) pousser(tous[a], tous[b], tous[c], [0, 0, s]);
+    if (!trou) return;
+    const zf = zc - s * JONC.prof, fond = cercle.map(([x, y]) => [x, y, zf]), centre = [0, 0, zf];
+    for (let m = 0; m < M; m++) { const m1 = (m + 1) % M, dir = [-(cercle[m][0] + cercle[m1][0]), -(cercle[m][1] + cercle[m1][1]), 0];
+      pousser(cercle[m], cercle[m1], fond[m1], dir); pousser(cercle[m], fond[m1], fond[m], dir); pousser(centre, fond[m], fond[m1], [0, 0, s]); }
+  };
+  cap(t0, -1, poche0); cap(t1, 1, poche1);
+  const D = creerDeformation(o), rz = o.rotZ * Math.PI / 180, cz = Math.cos(rz), sz = Math.sin(rz);
+  return soupe(tri, p => { const [x, y, z] = D(p[0], p[1], p[2]); return [x * cz - y * sz + o.posX, x * sz + y * cz + o.posY, z]; });
+}
+function cylindre(r, h) {
+  const M = 32, tri = [], pousser = ajouteur(tri), bas = [], haut = [];
+  for (let m = 0; m < M; m++) { const a = 2 * Math.PI * m / M; bas.push([r * Math.cos(a), r * Math.sin(a), 0]); haut.push([r * Math.cos(a), r * Math.sin(a), h]); }
+  for (let m = 0; m < M; m++) { const m1 = (m + 1) % M, dir = [bas[m][0] + bas[m1][0], bas[m][1] + bas[m1][1], 0];
+    pousser(bas[m], bas[m1], haut[m1], dir); pousser(bas[m], haut[m1], haut[m], dir);
+    pousser([0, 0, 0], bas[m], bas[m1], [0, 0, -1]); pousser([0, 0, h], haut[m], haut[m1], [0, 0, 1]); }
+  return soupe(tri);
+}
+function piecesRondes(o, plan) {
+  const {ts} = plan, n = ts.length - 1, poche = Math.min(o.longueur, o.epaisseur) >= 4 * (JONC.goujon + JONC.jeu) + 0.04;
+  const pieces = [];
+  for (let s = 0; s < n; s++) pieces.push({nom: `T${s + 1}`, i: 0, j: s, r: trancheRonde(o, ts[s], ts[s + 1], poche && s > 0, poche && s < n - 1)});
+  decalerZ(pieces.map(p => p.r), o.posZ - zminDe(pieces.map(p => p.r)));
+  const accessoires = poche && n > 1 ? [{nom: 'goujon', n: n - 1, libelle: `Goujon Ø ${JONC.goujon * 200} cm × ${(2 * JONC.prof - 0.004) * 100} cm`,
+    r: cylindre(JONC.goujon, 2 * JONC.prof - 0.004)}] : [];
+  return {pieces, cles: [], accessoires, manquent: [], sansPoche: n > 1 && !poche};
+}
+
+/* ---------- Plan d'ensemble ---------- */
+function preparerFour(o) {
+  const g = S.retrait ? agrandissement(o.matiere) : 1, f = g / +S.echelle;
+  let rond = o.arrondi > 0.3, plan = null;
+  if (!rond && !aDesAjours(o) && o.epaisseur >= 0.15) { const pr = planRond(o, f); if (pr.ok) { rond = true; plan = pr; } }
+  plan ??= rond ? planRond(o, f) : planPlat(o, f);
+  const seul = rond ? plan.ts.length === 2 : plan.xs.length === 2 && plan.zs.length === 2;
+  let res;
+  if (seul) res = {pieces: [{nom: 'piece', i: 0, j: 0, r: rendus.get(o.id).r}], cles: [], accessoires: [], manquent: []};
+  else res = rond ? piecesRondes(o, plan) : piecesPlates(o, plan);
+  for (const p of res.pieces) { p.e = encombrement(pointsDe(p.r.V), f); p.ok = tient(p.e); }
+  return {...res, g, f, rond, large: !!plan.large, ok: res.pieces.every(p => p.ok)};
+}
+
+/* ---------- Archive zip (sans compression) ---------- */
+const TABLE_CRC = (() => { const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = TABLE_CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function archiveZip(fichiers) {       // [{nom, data: Uint8Array}]
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const {nom, data} of fichiers) {
+    const n = enc.encode(nom), c = crc32(data), h = new DataView(new ArrayBuffer(30)), cd = new DataView(new ArrayBuffer(46));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, n.length, true);
+    cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint16(8, 0x0800, true); cd.setUint16(14, 0x21, true);
+    cd.setUint32(16, c, true); cd.setUint32(20, data.length, true); cd.setUint32(24, data.length, true); cd.setUint16(28, n.length, true); cd.setUint32(42, off, true);
+    parts.push(new Uint8Array(h.buffer), n, data); central.push(new Uint8Array(cd.buffer), n);
+    off += 30 + n.length + data.length;
+  }
+  const taille = central.reduce((s, u) => s + u.length, 0), fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, fichiers.length, true); fin.setUint16(10, fichiers.length, true);
+  fin.setUint32(12, taille, true); fin.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(fin.buffer)], {type: 'application/zip'});
+}
+
+/* ---------- Aperçu avant téléchargement ---------- */
+let four = null;
+const cm = v => Math.round(v * 100);
+function ouvrirFour() {
+  const o = sel(); if (!o || !rendus.get(o.id)?.r) return;
+  toast('Découpe pour le four…');
+  setTimeout(() => {
+    let res; try { res = preparerFour(o); } catch (e) { console.error(e); toast('Découpe impossible : ' + e.message); return; }
+    afficherFour(o, res);
+  }, 30);
+}
+function creerFour() {
+  const dlg = el('dialog', 'four', `<div class="four-tete"><h2>Pièces pour le four</h2><button class="fermer" aria-label="Fermer">×</button></div>
+    <div class="four-corps"><div class="four-vue" aria-label="Aperçu des pièces"></div><div class="four-liste"></div></div>
+    <div class="four-pied"><p class="aide"></p><button class="bouton plein"></button></div>`);
+  document.body.appendChild(dlg);
+  const r = new THREE.WebGLRenderer({antialias: true}); r.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  dlg.querySelector('.four-vue').appendChild(r.domElement);
+  const sc = new THREE.Scene(); sc.background = new THREE.Color(0xefe9e0);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0xcabba6, 1.3));
+  const so = new THREE.DirectionalLight(0xfff4e6, 1.8); so.position.set(-3, -6, 8); sc.add(so);
+  const cam = new THREE.PerspectiveCamera(35, 1, 0.02, 400); cam.up.set(0, 0, 1);
+  const ctl = new OrbitControls(cam, r.domElement); ctl.enableDamping = true;
+  const groupe = new THREE.Group(); sc.add(groupe);
+  dlg.querySelector('.fermer').onclick = () => dlg.close();
+  dlg.addEventListener('close', () => { groupe.traverse(m => { m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose(); }); groupe.clear(); });
+  const boucle = () => { if (dlg.open) { ctl.update(); r.render(sc, cam); } requestAnimationFrame(boucle); };
+  requestAnimationFrame(boucle);
+  four = {dlg, r, sc, cam, ctl, groupe};
+}
+function etiquette(texte, taille) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const x = c.getContext('2d'); x.fillStyle = '#1d1e20e6'; x.beginPath(); x.roundRect(8, 16, 240, 64, 12); x.fill();
+  x.fillStyle = '#fff'; x.font = '500 38px Outfit, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(texte, 128, 49);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false}));
+  s.scale.set(taille, taille * 96 / 256, 1); s.renderOrder = 10; return s;
+}
+function geometrie(r) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(r.V), 3));
+  g.setIndex(new THREE.BufferAttribute(r.T, 1)); const n = g.toNonIndexed(); g.dispose(); n.computeVertexNormals(); return n;
+}
+function afficherFour(o, res) {
+  if (!four) creerFour();
+  const {dlg, r, cam, ctl, groupe} = four;
+  groupe.clear();
+  const base = new THREE.Color(MATIERES[o.matiere][1]);
+  const boite = new THREE.Box3(); res.pieces.forEach(p => { const b = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(new Float32Array(p.r.V), 3)); p.b = b; boite.union(b); });
+  const O = boite.getCenter(new THREE.Vector3()), taille = boite.getSize(new THREE.Vector3()).length(), ecarte = res.pieces.length > 1 ? 0.28 : 0;
+  for (const p of res.pieces) {
+    const c = p.b.getCenter(new THREE.Vector3()), off = c.clone().sub(O).multiplyScalar(ecarte);
+    const coul = base.clone().offsetHSL(0, 0, (p.i + p.j) % 2 ? -0.07 : 0.03);
+    const m = new THREE.Mesh(geometrie(p.r), new THREE.MeshStandardMaterial({color: p.ok ? coul : 0xc77a3a, roughness: 0.85, side: THREE.DoubleSide}));
+    m.position.copy(off); groupe.add(m);
+    if (res.pieces.length > 1) { const e = etiquette(p.nom, taille * 0.085); e.position.copy(c).add(off); groupe.add(e); }
+  }
+  for (const k of res.cles) {          // les clés, sorties vers l'avant : elles se glissent par là
+    const b = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(new Float32Array(k.r.V), 3)), c = b.getCenter(new THREE.Vector3());
+    const m = new THREE.Mesh(geometrie(k.r), new THREE.MeshStandardMaterial({color: 0xa9805f, roughness: 0.6}));
+    const rz = o.rotZ * Math.PI / 180;
+    m.position.copy(c.clone().sub(O).multiplyScalar(ecarte)).add(new THREE.Vector3(-Math.sin(rz), Math.cos(rz), 0).multiplyScalar(-taille * 0.06));
+    groupe.add(m);
+  }
+  // le four, à l'échelle du modèle
+  const rf = FOUR.d / 2 / res.f, hf = FOUR.h / res.f, cyl = new THREE.CylinderGeometry(rf, rf, hf, 48, 1, true);
+  cyl.rotateX(Math.PI / 2);
+  const four3 = new THREE.Group();
+  four3.add(new THREE.Mesh(cyl, new THREE.MeshBasicMaterial({color: 0xa9805f, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false})));
+  four3.add(new THREE.LineSegments(new THREE.EdgesGeometry(cyl), new THREE.LineBasicMaterial({color: 0xa9805f})));
+  const ef = etiquette('Four', Math.max(taille * 0.05, rf * 0.8)); ef.position.set(0, 0, hf / 2 + rf * 0.35); four3.add(ef);
+  four3.position.set(boite.max.x + taille * ecarte * 0.6 + rf * 1.6, O.y, boite.min.z + hf / 2);
+  groupe.add(four3);
+  const tout = new THREE.Box3().setFromObject(groupe), centre = tout.getCenter(new THREE.Vector3()), t = tout.getSize(new THREE.Vector3()).length();
+  ctl.target.copy(centre); cam.position.copy(centre).add(new THREE.Vector3(-0.35, -1, 0.45).normalize().multiplyScalar(t * 1.5));
+  // liste
+  const n = res.pieces.length, nbCles = res.accessoires.reduce((s, a) => s + a.n, 0);
+  const lignes = res.pieces.map(p => `<tr><td>${n > 1 ? p.nom : 'Pièce entière'}</td><td>Ø ${cm(p.e.d)} · h ${cm(p.e.h)} cm</td><td class="${p.ok ? 'ok' : 'ko'}">${p.ok ? '✓' : 'trop grande'}</td></tr>`).join('');
+  const acc = res.accessoires.map(a => `<tr><td colspan="2">${a.libelle}</td><td>× ${a.n}</td></tr>`).join('');
+  const avert = [
+    !res.ok && (res.large ? 'Cette forme ronde est trop large pour le four : Kera devra la découper autrement.' : 'Certaines pièces restent trop grandes : Kera adaptera la découpe.'),
+    res.manquent.length && `${res.manquent.length} jonction(s) trop ajourée(s) pour une clé : à coller ou à reprendre par Kera.`,
+    res.sansPoche && 'Section trop fine pour un goujon : tranches à coller.',
+    res.cles.some(c => c.ep > 0.15) && 'Pièce épaisse : les clés sont longues ; Kera peut les remplacer par des goujons.'].filter(Boolean);
+  dlg.querySelector('.four-liste').innerHTML = `<p class="resume"><strong>${n > 1 ? `${n} pièces` : '1 pièce'}</strong>${nbCles ? ` · ${nbCles} ${res.rond ? 'goujons' : 'clés'}` : ''}<br>
+    Four : Ø ${cm(FOUR.d)} × ${cm(FOUR.h)} cm. Cotes crues${S.retrait ? `, retrait compris (+${pct(res.g - 1)})` : ''}.</p>
+    ${avert.map(a => `<p class="ko">${a}</p>`).join('')}
+    <table>${lignes}${acc}</table>
+    ${n > 1 ? `<h3>Assemblage</h3><p>${res.rond ? 'Empiler les tranches de T1 (en bas) à T' + n + ', un goujon scellé dans chaque perçage central.'
+      : 'R = rangée, depuis le bas ; C = colonne, depuis la gauche vue de face. Poser une rangée, glisser les clés par l\'avant dans les mortaises, à cheval sur deux pièces, puis sceller au mortier-colle. Monter la rangée suivante.'}</p>` : ''}`;
+  dlg.querySelector('.four-pied .aide').textContent = n > 1 ? 'Chaque pièce tient debout dans le four, dans le sens de la pose. Jeu prévu : 1,5 mm par côté.' : 'La pièce tient entière dans le four.';
+  const bt = dlg.querySelector('.four-pied .bouton');
+  bt.textContent = n > 1 || res.accessoires.length ? `Télécharger les ${n + res.accessoires.length} fichiers (.zip)` : 'Télécharger le STL';
+  bt.onclick = () => telechargerFour(o, res);
+  if (!dlg.open) dlg.showModal();
+  requestAnimationFrame(() => { const v = dlg.querySelector('.four-vue'); r.setSize(v.clientWidth, v.clientHeight); cam.aspect = v.clientWidth / v.clientHeight; cam.updateProjectionMatrix(); });
+}
+function telechargerFour(o, res) {
+  const nom = o.nom.normalize('NFD').replace(/[^\w]+/g, '_'), fin = `${suffixe()}${S.retrait ? '_avec-retrait' : ''}`, fac = 1000 / +S.echelle;
+  const stl = (r, g) => new Uint8Array(sceneVersSTL([{V: r.V, T: r.T, g}], fac));
+  if (res.pieces.length === 1 && !res.accessoires.length) { telecharger(stl(res.pieces[0].r, res.g), 'model/stl', `${nom}_${fin}.stl`); return; }
+  const fichiers = res.pieces.map(p => ({nom: `${nom}_${p.nom}_${fin}.stl`, data: stl(p.r, res.g)}));
+  for (const a of res.accessoires) fichiers.push({nom: `${nom}_${a.nom}_x${a.n}_${fin}.stl`, data: stl(a.r, res.g)});
+  const txt = [`Kera Editions — ${o.nom}`, `${MATIERES[o.matiere][0]} · échelle ${S.echelle === '1' ? '1:1' : '1:' + S.echelle}${S.retrait ? ` · retrait compensé (+${pct(res.g - 1)}), cotes crues` : ''}`,
+    `Four : Ø ${cm(FOUR.d)} cm × ${cm(FOUR.h)} cm de haut. Chaque pièce y tient debout, dans le sens de la pose.`, '',
+    res.rond ? 'Tranches (T1 en bas) :' : 'Pièces (R = rangée depuis le bas, C = colonne depuis la gauche vue de face) :',
+    ...res.pieces.map(p => `  ${p.nom.padEnd(8)} Ø ${cm(p.e.d)} cm · h ${cm(p.e.h)} cm${p.ok ? '' : '  (TROP GRANDE)'}`), '',
+    ...res.accessoires.map(a => `${a.libelle} : ${a.n} à imprimer (${nom}_${a.nom}_x${a.n}_${fin}.stl)`), '',
+    'Assemblage :', ...(res.rond ? ['1. Poser T1, sceller un goujon dans son perçage central.', '2. Enfiler la tranche suivante sur le goujon, et ainsi de suite.']
+      : ['1. Poser la rangée R1 de gauche à droite, pièces jointives.', '2. Glisser les clés papillon par l\'avant dans les mortaises, à cheval sur deux pièces.',
+         '3. Sceller au mortier-colle, puis monter la rangée suivante.']),
+    `Jeu prévu : ${JONC.jeu * 1000} mm par côté.`].join('\r\n');
+  fichiers.push({nom: 'assemblage.txt', data: new TextEncoder().encode(txt)});
+  telecharger(archiveZip(fichiers), 'application/zip', `${nom}_pieces-four_${fin}.zip`);
+}
+
 function sceneVersSTL(liste, facteur) {
   let n = 0, xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity, zmin = Infinity;
   for (const {V, T} of liste) { n += T.length / 3;
@@ -1005,7 +1409,8 @@ function etapeMotifs(z) {
   controle({k: 'retrait', type: 'check', label: 'Agrandir pour le retrait de la céramique'}, b3, () => S, () => { surChangement(); construireEtape(); });
   b3.appendChild(el('p', 'aide', texteRetrait(sel())));
   boutons(b3, [['STL de la pièce', () => exporter(S.objets, 'scene')],
-    ['STL de ce claustra', () => exporter([sel()], sel().nom.normalize('NFD').replace(/[^\w]+/g, '_'))]]);
+    ['Pièces pour le four (aperçu) →', ouvrirFour, 'plein']]);
+  b3.appendChild(el('p', 'aide', `Le four de Kera reçoit des pièces de ${FOUR.d * 100} cm de diamètre et ${FOUR.h * 100} cm de haut au plus : le claustra est découpé automatiquement, avec des clés pour l'assembler.`));
   const p = el('a', 'bouton plein large', 'Présenter ce projet à Kera →'); p.href = $('btPresenter').href; p.id = 'btPresenter2'; p.style.marginTop = '16px';
   p.onclick = sauverApercu; z.appendChild(p);
   z.appendChild(el('p', 'aide', 'Votre projet complet est joint à la demande : Kera vous recontacte pour en parler.'));
@@ -1700,7 +2105,7 @@ retourAtelier(); redim(); appliquerAmbiance(); construireEtape(); majScene(); ec
 if (S.etape === 2) cadrerMur(); else placerCamera('persp');
 
 window.espace = {get S() { return S; }, rendus, camera, viser, construire, etanche, profil, canvasMur, allerEtape, choisir, caler, annuler,
-  couperZone, remplir, choisirMotif, choisirType, choisirFonction, choisirMatiereZone, basculerNuit, lumieres, encastrer, majMurs, murs, nouveauMur, lienAtelier, get zone() { return zone; }, set zone(v) { zone = v; construireEtape(); }, TYPES, SIL};
+  couperZone, remplir, choisirMotif, choisirType, choisirFonction, choisirMatiereZone, basculerNuit, lumieres, encastrer, majMurs, murs, nouveauMur, lienAtelier, preparerFour, ouvrirFour, archiveZip, get zone() { return zone; }, set zone(v) { zone = v; construireEtape(); }, TYPES, SIL};
 </script>
 </body>
 </html>
