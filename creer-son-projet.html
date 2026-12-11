@@ -824,6 +824,20 @@ function coupes(a, b, n, bornes) {    // n morceaux réguliers ; une coupe se ca
   }
   out.push(b); return out;
 }
+const matAu = (o, x, z) => matZone(o, indexCellule(o.decoupe, x / o.longueur + 0.5, z / o.hauteur));
+const facteur = m => S.retrait ? agrandissement(m) : 1;
+function coupesMatiere(o) {           // deux matières ne cuisent pas ensemble : coupe obligatoire entre elles
+  const d = o.decoupe, nc = d.cx.length + 1, nr = d.cy.length + 1, m = k => matZone(o, k), fx = [], fz = [];
+  for (let i = 1; i < nc; i++) if (Array.from({length: nr}, (_, j) => m(j * nc + i - 1) !== m(j * nc + i)).some(Boolean)) fx.push((d.cx[i - 1] - 0.5) * o.longueur);
+  for (let j = 1; j < nr; j++) if (Array.from({length: nc}, (_, i) => m((j - 1) * nc + i) !== m(j * nc + i)).some(Boolean)) fz.push(d.cy[j - 1] * o.hauteur);
+  return {fx, fz};
+}
+function coupesForcees(a, b, n, forcees, bornes) {   // morceaux d'au plus (b − a) / n, coupes imposées comprises
+  const seg = [a, ...forcees, b], out = [a];
+  for (let s = 0; s < seg.length - 1; s++) { const k = Math.max(1, Math.ceil(n * (seg[s + 1] - seg[s]) / (b - a) - 1e-9));
+    out.push(...coupes(seg[s], seg[s + 1], k, bornes).slice(1)); }
+  return out;
+}
 const celluleUC = (xs, zs, i, j) => rectUC(i ? xs[i] : xs[0] - 1, j ? zs[j] : zs[0] - 1,
   i < xs.length - 2 ? xs[i + 1] : xs[xs.length - 1] + 1, j < zs.length - 2 ? zs[j + 1] : zs[zs.length - 1] + 1);
 function mesurerPlat(o, sil, xs, zs, f) {
@@ -833,24 +847,25 @@ function mesurerPlat(o, sil, xs, zs, f) {
     if (aireChemins(cel) < (0.01 * UC) ** 2) continue;
     const pts = [];
     for (const r of cel) for (const q of densifier(r, 0.02 * UC)) for (const y of [-e2, e2]) pts.push(D(q.X / UC, y, q.Y / UC));
-    const e = encombrement(pts, f);
-    if (j < zs.length - 2 && avecPlots(o)) e.h += JONC.plotH * f;      // les plots dépassent sur le dessus
+    const e = encombrement(pts, typeof f === 'function' ? f((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2) : f);
+    if (j < zs.length - 2 && avecPlots(o)) e.h += JONC.plotH * 1.2;      // les plots dépassent sur le dessus
     out.push({i, j, ...e, lx: (xs[i + 1] - xs[i]) * f, ok: tient(e)});
   }
   return out;
 }
 function planPlat(o, f) {           // la grille qui tient dans le four avec le moins de pièces
   const L = o.longueur, H = o.hauteur, sil = silhouetteUC(o);
-  const bx = o.decoupe.cx.map(u => (u - 0.5) * L), bz = o.decoupe.cy.map(v => v * H);
+  const bx = o.decoupe.cx.map(u => (u - 0.5) * L), bz = o.decoupe.cy.map(v => v * H), {fx, fz} = coupesMatiere(o);
   let best = null, dernier = null;
   for (let nz = 1; nz <= 40; nz++) {
-    if (best && nz >= best.n) break;
+    if (best && nz > best.n) break;
     let hPrec = Infinity;
     for (let nx = 1; nx <= 80; nx++) {
-      if (best && nx * nz >= best.n) break;
-      const xs = coupes(-L / 2, L / 2, nx, bx), zs = coupes(0, H, nz, bz), cel = mesurerPlat(o, sil, xs, zs, f), ko = cel.filter(c => !c.ok);
+      if (best && nx * nz > best.n) break;
+      const xs = coupesForcees(-L / 2, L / 2, nx, fx, bx), zs = coupesForcees(0, H, nz, fz, bz), cel = mesurerPlat(o, sil, xs, zs, f), ko = cel.filter(c => !c.ok);
       dernier = {xs, zs};
-      if (!ko.length) { best = {n: nx * nz, xs, zs}; break; }
+      const nb = (xs.length - 1) * (zs.length - 1);
+      if (!ko.length) { if (!best || nb < best.n) best = {n: nb, xs, zs}; break; }
       const h = Math.max(...ko.map(c => c.h));
       if (ko.every(c => c.d <= LIM_D) && h >= hPrec - 1e-3) break;        // trop haut, et couper en largeur n'y change rien
       hPrec = h;
@@ -1003,16 +1018,22 @@ function piecesRondes(o, plan) {
 
 /* ---------- Plan d'ensemble ---------- */
 function preparerFour(o) {
-  const g = S.retrait ? agrandissement(o.matiere) : 1, f = g;   // toujours à taille réelle : ce sont les pièces de l'ouvrage
-  let rond = o.arrondi > 0.3, plan = null;
-  if (!rond && !aDesAjours(o) && o.epaisseur >= 0.15) { const pr = planRond(o, f); if (pr.ok) { rond = true; plan = pr; } }
-  plan ??= rond ? planRond(o, f) : planPlat(o, f);
+  // toujours à taille réelle : ce sont les pièces de l'ouvrage ; chaque matière a son propre retrait
+  const g = facteur(o.matiere), f = g, fPlat = (x, z) => facteur(matAu(o, x, z));
+  const plusieurs = o.decoupe.mt.some(m => m && m !== o.matiere);
+  let rond = o.arrondi > 0.3 && !plusieurs, plan = null;
+  if (!rond && !plusieurs && !aDesAjours(o) && o.epaisseur >= 0.15) { const pr = planRond(o, f); if (pr.ok) { rond = true; plan = pr; } }
+  plan ??= rond ? planRond(o, f) : planPlat(o, fPlat);
   const seul = rond ? plan.ts.length === 2 : plan.xs.length === 2 && plan.zs.length === 2;
   let res;
   if (seul) res = {pieces: [{nom: 'piece', i: 0, j: 0, r: rendus.get(o.id).r}], cles: [], accessoires: [], manquent: []};
   else res = rond ? piecesRondes(o, plan) : piecesPlates(o, plan);
-  for (const p of res.pieces) { p.e = encombrement(pointsDe(p.r.V), f); p.ok = tient(p.e); }
-  return {...res, g, f, rond, large: !!plan.large, ok: res.pieces.every(p => p.ok)};
+  for (const p of res.pieces) {
+    p.mat = rond || seul ? o.matiere : matAu(o, (plan.xs[p.i] + plan.xs[p.i + 1]) / 2, (plan.zs[p.j] + plan.zs[p.j + 1]) / 2);
+    p.g = facteur(p.mat); p.e = encombrement(pointsDe(p.r.V), p.g); p.ok = tient(p.e);
+  }
+  const mats = [...new Set(res.pieces.map(p => p.mat))];
+  return {...res, g, f, mats, rond, large: !!plan.large, ok: res.pieces.every(p => p.ok)};
 }
 
 /* ---------- Archive zip (sans compression) ---------- */
@@ -1077,16 +1098,16 @@ function geometrie(r) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(r.V), 3));
   g.setIndex(new THREE.BufferAttribute(r.T, 1)); const n = g.toNonIndexed(); g.dispose(); n.computeVertexNormals(); return n;
 }
+const texteMats = res => res.mats.map(m => `${res.mats.length > 1 ? MATIERES[m][0].toLowerCase() + ' ' : ''}+${pct(agrandissement(m) - 1)}`).join(', ');
 function afficherFour(o, res) {
   if (!four) creerFour();
   const {dlg, r, cam, ctl, groupe} = four;
   groupe.clear();
-  const base = new THREE.Color(MATIERES[o.matiere][1]);
   const boite = new THREE.Box3(); res.pieces.forEach(p => { const b = new THREE.Box3().setFromBufferAttribute(new THREE.BufferAttribute(new Float32Array(p.r.V), 3)); p.b = b; boite.union(b); });
   const O = boite.getCenter(new THREE.Vector3()), taille = boite.getSize(new THREE.Vector3()).length(), ecarte = res.pieces.length > 1 ? 0.28 : 0;
   for (const p of res.pieces) {
     const c = p.b.getCenter(new THREE.Vector3()), off = c.clone().sub(O).multiplyScalar(ecarte);
-    const coul = base.clone().offsetHSL(0, 0, (p.i + p.j) % 2 ? -0.07 : 0.03);
+    const coul = new THREE.Color(MATIERES[p.mat][1]).offsetHSL(0, 0, (p.i + p.j) % 2 ? -0.07 : 0.03);
     const m = new THREE.Mesh(geometrie(p.r), new THREE.MeshStandardMaterial({color: p.ok ? coul : 0xc77a3a, roughness: 0.85, side: THREE.DoubleSide}));
     m.position.copy(off); groupe.add(m);
     if (res.pieces.length > 1) { const e = etiquette(p.nom, taille * 0.085); e.position.copy(c).add(off); groupe.add(e); }
@@ -1111,15 +1132,17 @@ function afficherFour(o, res) {
   ctl.target.copy(centre); cam.position.copy(centre).add(new THREE.Vector3(-0.35, -1, 0.45).normalize().multiplyScalar(t * 1.5));
   // liste
   const n = res.pieces.length, nbCles = res.accessoires.reduce((s, a) => s + a.n, 0);
-  const lignes = res.pieces.map(p => `<tr><td>${n > 1 ? p.nom : 'Pièce entière'}</td><td>Ø ${cm(p.e.d)} · h ${cm(p.e.h)} cm</td><td class="${p.ok ? 'ok' : 'ko'}">${p.ok ? '✓' : 'trop grande'}</td></tr>`).join('');
+  const nomMat = p => res.mats.length > 1 ? ` <small>${MATIERES[p.mat][0].toLowerCase()}</small>` : '';
+  const lignes = res.pieces.map(p => `<tr><td>${n > 1 ? p.nom : 'Pièce entière'}${nomMat(p)}</td><td>Ø ${cm(p.e.d)} · h ${cm(p.e.h)} cm</td><td class="${p.ok ? 'ok' : 'ko'}">${p.ok ? '✓' : 'trop grande'}</td></tr>`).join('');
   const acc = res.accessoires.map(a => `<tr><td colspan="2">${a.libelle}</td><td>× ${a.n}</td></tr>`).join('');
   const avert = [
     !res.ok && (res.large ? 'Cette forme ronde est trop large pour le four : Kera devra la découper autrement.' : 'Certaines pièces restent trop grandes : Kera adaptera la découpe.'),
     res.manquent.length && `${res.manquent.length} jonction(s) trop ajourée(s) pour une clé : à coller ou à reprendre par Kera.`,
     res.sansPoche && 'Section trop fine pour un goujon : tranches à coller.',
+    res.mats.length > 1 && `${res.mats.length} matières : chacune est imprimée et cuite à part, avec son propre retrait. La coupe passe à leur limite.`,
     res.cles.some(c => c.ep > 0.15) && 'Pièce épaisse : les clés sont longues ; Kera peut les remplacer par des goujons.'].filter(Boolean);
   dlg.querySelector('.four-liste').innerHTML = `<p class="resume"><strong>${n > 1 ? `${n} pièces` : '1 pièce'}</strong>${nbCles ? ` · ${nbCles} ${res.rond ? 'goujons' : 'clés'}` : ''}${res.plots ? ` · ${res.plots} plots` : ''}<br>
-    Taille réelle (1:1). Four : Ø ${cm(FOUR.d)} × ${cm(FOUR.h)} cm. Cotes crues${S.retrait ? `, retrait compris (+${pct(res.g - 1)})` : ''}.</p>
+    Taille réelle (1:1). Four : Ø ${cm(FOUR.d)} × ${cm(FOUR.h)} cm. Cotes crues${S.retrait ? `, retrait compris : ${texteMats(res)}` : ''}.</p>
     ${avert.map(a => `<p class="ko">${a}</p>`).join('')}
     <table>${lignes}${acc}</table>
     ${n > 1 ? `<h3>Assemblage</h3><p>${res.rond ? 'Empiler les tranches de T1 (en bas) à T' + n + ', un goujon scellé dans chaque perçage central.'
@@ -1134,13 +1157,14 @@ function afficherFour(o, res) {
 function telechargerFour(o, res) {
   const nom = o.nom.normalize('NFD').replace(/[^\w]+/g, '_'), fin = `reel${S.retrait ? '_avec-retrait' : ''}`, fac = 1000;
   const stl = (r, g) => new Uint8Array(sceneVersSTL([{V: r.V, T: r.T, g}], fac));
-  if (res.pieces.length === 1 && !res.accessoires.length) { telecharger(stl(res.pieces[0].r, res.g), 'model/stl', `${nom}_${fin}.stl`); return; }
-  const fichiers = res.pieces.map(p => ({nom: `${nom}_${p.nom}_${fin}.stl`, data: stl(p.r, res.g)}));
+  if (res.pieces.length === 1 && !res.accessoires.length) { telecharger(stl(res.pieces[0].r, res.pieces[0].g), 'model/stl', `${nom}_${fin}.stl`); return; }
+  const fichiers = res.pieces.map(p => ({nom: `${nom}_${p.nom}${res.mats.length > 1 ? '_' + p.mat : ''}_${fin}.stl`, data: stl(p.r, p.g)}));
   for (const a of res.accessoires) fichiers.push({nom: `${nom}_${a.nom}_x${a.n}_${fin}.stl`, data: stl(a.r, res.g)});
-  const txt = [`Kera Editions — ${o.nom}`, `${MATIERES[o.matiere][0]} · taille réelle (1:1)${S.retrait ? ` · retrait compensé (+${pct(res.g - 1)}), cotes crues` : ''}`,
+  const txt = [`Kera Editions — ${o.nom}`, `${res.mats.map(m => MATIERES[m][0]).join(' + ')} · taille réelle (1:1)${S.retrait ? ` · retrait compensé (${texteMats(res)}), cotes crues` : ''}`,
+    ...(res.mats.length > 1 ? ['Chaque matière est imprimée et cuite à part, avec son propre retrait.'] : []),
     `Four : Ø ${cm(FOUR.d)} cm × ${cm(FOUR.h)} cm de haut. Chaque pièce y tient debout, dans le sens de la pose.`, '',
     res.rond ? 'Tranches (T1 en bas) :' : 'Pièces (R = rangée depuis le bas, C = colonne depuis la gauche vue de face) :',
-    ...res.pieces.map(p => `  ${p.nom.padEnd(8)} Ø ${cm(p.e.d)} cm · h ${cm(p.e.h)} cm${p.ok ? '' : '  (TROP GRANDE)'}`), '',
+    ...res.pieces.map(p => `  ${p.nom.padEnd(8)} Ø ${cm(p.e.d)} cm · h ${cm(p.e.h)} cm${res.mats.length > 1 ? ' · ' + MATIERES[p.mat][0].toLowerCase() : ''}${p.ok ? '' : '  (TROP GRANDE)'}`), '',
     ...res.accessoires.map(a => `${a.libelle} : ${a.n} à imprimer (${nom}_${a.nom}_x${a.n}_${fin}.stl)`), '',
     'Assemblage :', ...(res.rond ? ['1. Poser T1, sceller un goujon dans son perçage central.', '2. Enfiler la tranche suivante sur le goujon, et ainsi de suite.']
       : ['1. Poser la rangée R1 de gauche à droite, pièces jointives.', '2. Glisser les clés papillon par l\'avant dans les mortaises, à cheval sur deux pièces.',
@@ -1480,7 +1504,7 @@ function etapeMotifs(z) {
   const b3 = bloc(z, 'Finitions et fichiers', true);
   controle(CADRE, b3, () => sel().decoupe, surChangement);
   controle({k: 'echelle', type: 'select', label: 'Échelle des fichiers 3D', options: {'1': '1:1', '10': '1:10', '20': '1:20', '50': '1:50', '100': '1:100'}}, b3, () => S, surChangement);
-  controle({k: 'retrait', type: 'check', label: 'Agrandir pour le retrait de la céramique'}, b3, () => S, () => { surChangement(); construireEtape(); });
+  controle({k: 'retrait', type: 'check', label: 'Compenser le retrait de la céramique'}, b3, () => S, () => { surChangement(); construireEtape(); });
   b3.appendChild(el('p', 'aide', texteRetrait(sel())));
   boutons(b3, [['STL de la pièce', () => exporter(S.objets, 'scene')],
     ['Pièces pour le four (aperçu) →', ouvrirFour, 'plein']]);
@@ -2131,11 +2155,8 @@ function telecharger(contenu, type, nom) {
 }
 const suffixe = () => S.echelle === '1' ? 'reel' : '1-' + S.echelle;
 function texteRetrait(o) {
-  if (!S.retrait) return 'Fichier aux cotes finales : à n\'utiliser que pour une maquette dans une autre matière que l\'argile.';
-  const k = o.matiere, autres = [...new Set(o.decoupe.mt.filter(m => m && m !== k))];
-  return `En séchant puis à la cuisson, ${({gres: 'le grès', terre: 'la terre cuite', porcelaine: 'la porcelaine', faience: 'la faïence émaillée'})[k]} se rétracte d'environ ${pct(RETRAIT[k])} : le fichier est agrandi de ${pct(agrandissement(k) - 1)} pour que la pièce cuite ait les cotes prévues.`
-    + (autres.length ? ` Les zones en ${autres.map(m => `${MATIERES[m][0].toLowerCase()} (+${pct(agrandissement(m) - 1)})`).join(', ')} sont imprimées à part, avec leur propre marge : Kera les recalera.` : '')
-    + ' Valeurs à confirmer avec les terres de Kera.';
+  if (!S.retrait) return 'Fichiers aux cotes finales : seulement pour une maquette dans une autre matière que l\'argile.';
+  return 'Automatique : en séchant et à la cuisson, l\'argile se rétracte, et chaque fichier est agrandi selon sa matière. Si le claustra en mêle plusieurs, chacune est imprimée à part, avec son propre coefficient.';
 }
 function exporter(objets, nom) {
   const liste = objets.map(o => { const r = rendus.get(o.id)?.r; return r && {V: r.V, T: r.T, g: S.retrait ? agrandissement(o.matiere) : 1}; }).filter(Boolean);
