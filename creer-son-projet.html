@@ -571,7 +571,39 @@ function raffiner(P, F, pas) {
 }
 function construirePlein(o) { return extruder(o, exPolygones(matiere(o))); }
 /** extruder(objet, faces) : faces 2D (unités Clipper) → volume ; brut : sans recaler la base au sol (morceaux d'une même pièce) */
-function extruder(o, polys, brut = false) {
+function priseFlanc(loc, xs, xp, zc, s, e2, tranches, pas, plots) {
+  // flanc de coupe percé d'un cercle (centre xp, 0), puis plot (s = +1, dessus) ou trou (s = −1, dessous) ; normales vers l'extérieur
+  const push = (a, b, c, n) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const d = (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2];
+    loc.push(...a, ...(d < 0 ? c : b), ...(d < 0 ? b : c)); };
+  const plot = s > 0, rr = plot ? plots.r : plots.r + JONC.jeu, lg = plot ? plots.h : plots.h + 0.002, xa = xs[0], xb = xs[xs.length - 1];
+  const ys = Array.from({length: tranches + 1}, (_, k) => k === tranches ? e2 : -e2 + 2 * e2 * k / tranches);
+  const bord = [...xs.map(x => [x, -e2]), ...ys.slice(1, -1).map(y => [xb, y]), ...xs.slice().reverse().map(x => [x, e2]), ...ys.slice(1, -1).reverse().map(y => [xa, y])];
+  let prec = -Infinity; const ang = bord.map(([x, y]) => { let t = Math.atan2(y, x - xp); while (t < prec) t += 2 * Math.PI; prec = t; return t; });
+  const nPlan = [0, 0, s], C = [], cercle = t => [xp + rr * Math.cos(t), rr * Math.sin(t), zc];
+  const B = bord.map(([x, y]) => [x, y, zc]), n = B.length;
+  ang.push(ang[0] + 2 * Math.PI);
+  for (let i = 0; i < n; i++) {        // couronne entre le bord du flanc et le cercle, en éventails
+    const m = Math.max(1, Math.ceil((ang[i + 1] - ang[i]) / (Math.PI / 16))), h = Math.floor(m / 2), arc = [];
+    for (let k = 0; k <= m; k++) arc.push(cercle(k === m ? ang[i + 1] : ang[i] + (ang[i + 1] - ang[i]) * k / m));
+    if (i === n - 1) arc[m] = C[0];
+    for (let k = 0; k < h; k++) push(B[i], arc[k], arc[k + 1], nPlan);
+    for (let k = h; k < m; k++) push(B[(i + 1) % n], arc[k], arc[k + 1], nPlan);
+    push(B[i], B[(i + 1) % n], arc[h], nPlan);
+    if (i === 0) C.push(arc[0]); for (let k = 1; k < m; k++) C.push(arc[k]); if (i < n - 1) C.push(arc[m]);
+  }
+  // le cylindre, découpé en hauteur si la forme se déforme
+  const dz = plot ? s * lg : -s * lg, L = pas ? Math.max(1, Math.ceil(lg / pas)) : 1, M = C.length;
+  const anneau = l => C.map(p => [p[0], p[1], zc + dz * l / L]);
+  let A = C;
+  for (let l = 1; l <= L; l++) { const Bn = anneau(l);
+    for (let k = 0; k < M; k++) { const k1 = (k + 1) % M, mx = (A[k][0] + A[k1][0]) / 2 - xp, my = (A[k][1] + A[k1][1]) / 2, nr = plot ? [mx, my, 0] : [-mx, -my, 0];
+      push(A[k], A[k1], Bn[k1], nr); push(A[k], Bn[k1], Bn[k], nr); }
+    A = Bn; }
+  const centre = [xp, 0, zc + dz];
+  for (let k = 0; k < M; k++) push(centre, A[k], A[(k + 1) % M], nPlan);   // bout du plot, fond du trou : même sens que le flanc
+}
+function extruder(o, polys, brut = false, plots = null) {   // plots : {r, h, liste: [{x, z}]} sur des coupes horizontales
   const E = o.epaisseur, deforme = estDeforme(o);
   // forme déformée : triangles de quelques centimètres au plus, pour que la surface suive la courbure
   const pas = deforme ? Math.min(0.035, Math.max(0.012, Math.max(o.longueur, o.hauteur) / 90)) * UC : 0;
@@ -579,9 +611,20 @@ function extruder(o, polys, brut = false) {
   const tri = (a, ya, b, yb, c, yc) => loc.push(a[0] / UC, ya, a[1] / UC, b[0] / UC, yb, b[1] / UC, c[0] / UC, yc, c[1] / UC);
   const miette = (0.002 * UC) ** 2, e2 = E / 2;
   for (const ex of polys) {
-    const outer = nettoyerAnneau(ex.outer); if (outer.length < 3 || Math.abs(aireInt(outer)) < miette) continue;
+    let outer = nettoyerAnneau(ex.outer); if (outer.length < 3 || Math.abs(aireInt(outer)) < miette) continue;
     if (aireInt(outer) < 0) outer.reverse();
-    const holes = ex.holes.map(nettoyerAnneau).filter(r => r.length >= 3 && Math.abs(aireInt(r)) > miette / 4).map(r => aireInt(r) > 0 ? r.reverse() : r);
+    let holes = ex.holes.map(nettoyerAnneau).filter(r => r.length >= 3 && Math.abs(aireInt(r)) > miette / 4).map(r => aireInt(r) > 0 ? r.reverse() : r);
+    const zones = plots ? plots.liste.map(q => ({...q, Z: Math.round(q.z * UC), XA: Math.round((q.x - plots.R) * UC), XB: Math.round((q.x + plots.R) * UC)})) : [];
+    if (zones.length) {              // sommets aux bords de chaque zone de plot, sur la coupe
+      const inserer = r => { const out = [];
+        for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; out.push(a);
+          if (a.Y !== b.Y) continue;
+          const xs = zones.filter(q => q.Z === a.Y).flatMap(q => [q.XA, q.XB]).filter(X => X > Math.min(a.X, b.X) && X < Math.max(a.X, b.X))
+            .sort((u, w) => a.X < b.X ? u - w : w - u);
+          for (const X of xs) out.push({X, Y: a.Y}); }
+        return out; };
+      outer = inserer(outer); holes = holes.map(inserer);
+    }
     const anneaux = [outer, ...holes], tous = outer.concat(...holes), v2 = r => r.map(q => new THREE.Vector2(q.X, q.Y));
     let faces = reparerTJonctions(THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2)), tous, anneaux);
     let P = tous.map(q => [q.X, q.Y]);
@@ -591,11 +634,22 @@ function extruder(o, polys, brut = false) {
     // flancs : les arêtes du bord de la face (portées par un seul triangle), la matière à gauche
     const aretes = new Set(); for (const [a, b, c] of faces) for (const [u, w] of [[a, b], [b, c], [c, a]]) aretes.add(u + ',' + w);
     const tranches = pas ? Math.max(1, Math.ceil(E * UC / pas)) : 1;      // flancs découpés dans l'épaisseur si la forme se déforme
-    for (const [a, b, c] of faces) for (const [u, w] of [[a, b], [b, c], [c, a]]) if (!aretes.has(w + ',' + u))
+    const prises = new Map();          // zone de plot → arêtes de la coupe qu'elle remplace
+    const dansZone = (u, w) => zones.find(q => P[u][1] === q.Z && P[w][1] === q.Z && Math.min(P[u][0], P[w][0]) >= q.XA && Math.max(P[u][0], P[w][0]) <= q.XB);
+    for (const [a, b, c] of faces) for (const [u, w] of [[a, b], [b, c], [c, a]]) if (!aretes.has(w + ',' + u)) {
+      const q = zones.length ? dansZone(u, w) : null;
+      if (q) { if (!prises.has(q)) prises.set(q, {xs: new Set(), s: 0}); const pr = prises.get(q);
+        pr.xs.add(P[u][0]); pr.xs.add(P[w][0]); pr.s = P[w][0] > P[u][0] ? -1 : 1; continue; }   // matière au-dessus : face du dessous
       for (let k = 0; k < tranches; k++) {
         const y0 = -e2 + E * k / tranches, y1 = k === tranches - 1 ? e2 : -e2 + E * (k + 1) / tranches;
         tri(P[u], y0, P[w], y1, P[w], y0); tri(P[u], y0, P[u], y1, P[w], y1);
       }
+    }
+    for (const [q, pr] of prises) {   // dessus d'une pièce : un plot ; dessous : un trou
+      const xs = [...pr.xs].sort((u, w) => u - w);
+      if (xs[0] !== q.XA || xs[xs.length - 1] !== q.XB) throw new Error('coupe incomplète sous un plot');
+      priseFlanc(loc, xs.map(X => X / UC), q.x, q.Z / UC, pr.s, e2, tranches, pas / UC, plots);
+    }
   }
   if (!loc.length) throw new Error('aucune matière');
   const D = creerDeformation(o), rz = o.rotZ * Math.PI / 180, cz = Math.cos(rz), sz = Math.sin(rz);
@@ -698,7 +752,10 @@ function etanche(V, T) {
    Pièces rondes (colonnes, totems) : tranches horizontales, percées au centre pour un goujon.
    ==================================================================== */
 const FOUR = {d: 0.90, h: 1.00, marge: 0.02};
-const JONC = {bande: 0.04, cle: 0.025, col: 0.009, tete: 0.016, jeu: 0.0015, ecart: 0.3, bord: 0.04, goujon: 0.01, prof: 0.05};
+const JONC = {bande: 0.04, cle: 0.025, col: 0.009, tete: 0.016, jeu: 0.0015, ecart: 0.3, bord: 0.04, goujon: 0.01, prof: 0.05,
+  plot: 0.012, plotH: 0.025, plotBord: 0.07, paroi: 0.01};
+const rayonPlot = o => Math.min(JONC.plot, o.epaisseur / 2 - JONC.paroi - JONC.jeu);   // trop fin (< 5 mm) : clés papillon partout
+const avecPlots = o => rayonPlot(o) >= 0.005;
 const LIM_D = FOUR.d - FOUR.marge, LIM_H = FOUR.h - FOUR.marge;
 
 function silhouetteUC(o) {
@@ -777,6 +834,7 @@ function mesurerPlat(o, sil, xs, zs, f) {
     const pts = [];
     for (const r of cel) for (const q of densifier(r, 0.02 * UC)) for (const y of [-e2, e2]) pts.push(D(q.X / UC, y, q.Y / UC));
     const e = encombrement(pts, f);
+    if (j < zs.length - 2 && avecPlots(o)) e.h += JONC.plotH * f;      // les plots dépassent sur le dessus
     out.push({i, j, ...e, lx: (xs[i + 1] - xs[i]) * f, ok: tient(e)});
   }
   return out;
@@ -832,15 +890,30 @@ function piecesPlates(o, plan) {
   };
   for (let i = 1; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++)
     for (const [a, c] of intervalles(sil, xs[i] - eps, zs[j], xs[i] + eps, zs[j + 1], true)) if (c - a > 0.01 && !poser(a, c, xs[i], true)) manquent.push([xs[i], (a + c) / 2]);
-  for (let j = 1; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++)
+  const plots = avecPlots(o);           // entre rangées : plots dessus, trous dessous, comme un Lego
+  if (!plots) for (let j = 1; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++)
     for (const [a, c] of intervalles(sil, xs[i], zs[j] - eps, xs[i + 1], zs[j] + eps, false)) if (c - a > 0.01 && !poser(a, c, zs[j], false)) manquent.push([(a + c) / 2, zs[j]]);
   const Fc = cles.length ? booleen(CT.ctDifference, F, decaler(cles.map(c => c.poly), JONC.jeu)) : F;
+  const r = rayonPlot(o), R = r + JONC.jeu + 0.006, liste = [];
+  if (plots) for (let j = 1; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++)
+    for (const [a, c] of intervalles(sil, xs[i], zs[j] - eps, xs[i + 1], zs[j] + eps, false)) {
+      if (c - a <= 0.01) continue;
+      const lg = c - a, utile = lg - 2 * JONC.plotBord, k = Math.max(1, Math.round(utile / JONC.ecart));
+      const pos = utile >= 0 ? Array.from({length: k}, (_, q) => a + JONC.plotBord + utile * (q + 0.5) / k) : lg >= 2 * R + 0.03 ? [(a + c) / 2] : [];
+      let n = 0;
+      for (const x of pos) {
+        const zone = rectUC(x - R - 0.004, zs[j] - JONC.plotH - 0.012, x + R + 0.004, zs[j] + JONC.plotH + 0.012), az = aireChemins([zone]);
+        if (aireChemins(booleen(CT.ctIntersection, Fc, [zone])) >= 0.999 * az) { liste.push({x, z: zs[j]}); n++; }
+      }
+      if (!n) manquent.push([(a + c) / 2, zs[j]]);
+    }
+  const optPlots = liste.length ? {r, h: JONC.plotH, R, liste} : null;
   const pieces = [];
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) {
     const polys = exPolygones(booleen(CT.ctIntersection, Fc, [celluleUC(xs, zs, i, j)], FT.pftNonZero, FT.pftNonZero, true))
       .filter(p => Math.abs(aireInt(p.outer)) > (0.004 * UC) ** 2);
     if (!polys.length) continue;
-    pieces.push({nom: `R${j + 1}-C${i + 1}`, i, j, r: extruder(o, polys, true)});
+    pieces.push({nom: `R${j + 1}-C${i + 1}`, i, j, r: extruder(o, polys, true, optPlots)});
   }
   // les clés dans la forme, pour l'aperçu ; leur épaisseur locale pour les fichiers
   const D = creerDeformation(o), e2 = o.epaisseur / 2;
@@ -857,7 +930,7 @@ function piecesPlates(o, plan) {
   const accessoires = [...parEp].map(([ep, n]) => ({nom: `cle-papillon_ep${Math.round(ep * 1000)}mm`, n,
     libelle: `Clé papillon, ép. ${(ep * 100).toLocaleString('fr-FR', {maximumFractionDigits: 1})} cm`,
     r: extruder({...neutre, epaisseur: ep}, [{outer: papillon(0, 0, true), holes: []}])}));
-  return {pieces, cles, accessoires, manquent};
+  return {pieces, cles, accessoires, manquent, plots: liste.length};
 }
 
 /* ---------- Pièces rondes : tranches et goujons ---------- */
@@ -1045,12 +1118,12 @@ function afficherFour(o, res) {
     res.manquent.length && `${res.manquent.length} jonction(s) trop ajourée(s) pour une clé : à coller ou à reprendre par Kera.`,
     res.sansPoche && 'Section trop fine pour un goujon : tranches à coller.',
     res.cles.some(c => c.ep > 0.15) && 'Pièce épaisse : les clés sont longues ; Kera peut les remplacer par des goujons.'].filter(Boolean);
-  dlg.querySelector('.four-liste').innerHTML = `<p class="resume"><strong>${n > 1 ? `${n} pièces` : '1 pièce'}</strong>${nbCles ? ` · ${nbCles} ${res.rond ? 'goujons' : 'clés'}` : ''}<br>
+  dlg.querySelector('.four-liste').innerHTML = `<p class="resume"><strong>${n > 1 ? `${n} pièces` : '1 pièce'}</strong>${nbCles ? ` · ${nbCles} ${res.rond ? 'goujons' : 'clés'}` : ''}${res.plots ? ` · ${res.plots} plots` : ''}<br>
     Taille réelle (1:1). Four : Ø ${cm(FOUR.d)} × ${cm(FOUR.h)} cm. Cotes crues${S.retrait ? `, retrait compris (+${pct(res.g - 1)})` : ''}.</p>
     ${avert.map(a => `<p class="ko">${a}</p>`).join('')}
     <table>${lignes}${acc}</table>
     ${n > 1 ? `<h3>Assemblage</h3><p>${res.rond ? 'Empiler les tranches de T1 (en bas) à T' + n + ', un goujon scellé dans chaque perçage central.'
-      : 'R = rangée, depuis le bas ; C = colonne, depuis la gauche vue de face. Poser une rangée, glisser les clés par l\'avant dans les mortaises, à cheval sur deux pièces, puis sceller au mortier-colle. Monter la rangée suivante.'}</p>` : ''}`;
+      : 'R = rangée, depuis le bas ; C = colonne, depuis la gauche vue de face. Côte à côte, les pièces sont tenues par des clés papillon, glissées par l\'avant dans les mortaises. D\'une rangée à l\'autre, comme un Lego : les plots du dessus d\'une pièce entrent dans les trous du dessous de la suivante. Sceller au mortier-colle.'}</p>` : ''}`;
   dlg.querySelector('.four-pied .aide').textContent = n > 1 ? 'Chaque pièce tient debout dans le four, dans le sens de la pose. Jeu prévu : 1,5 mm par côté.' : 'La pièce tient entière dans le four.';
   const bt = dlg.querySelector('.four-pied .bouton');
   bt.textContent = n > 1 || res.accessoires.length ? `Télécharger les ${n + res.accessoires.length} fichiers (.zip)` : 'Télécharger le STL';
@@ -1071,6 +1144,7 @@ function telechargerFour(o, res) {
     ...res.accessoires.map(a => `${a.libelle} : ${a.n} à imprimer (${nom}_${a.nom}_x${a.n}_${fin}.stl)`), '',
     'Assemblage :', ...(res.rond ? ['1. Poser T1, sceller un goujon dans son perçage central.', '2. Enfiler la tranche suivante sur le goujon, et ainsi de suite.']
       : ['1. Poser la rangée R1 de gauche à droite, pièces jointives.', '2. Glisser les clés papillon par l\'avant dans les mortaises, à cheval sur deux pièces.',
+         ...(res.plots ? [`   Rangée suivante : emboîter ses trous (dessous) sur les plots (Ø ${(rayonPlot(o) * 200).toLocaleString('fr-FR', {maximumFractionDigits: 1})} cm, h ${(JONC.plotH * 100).toLocaleString('fr-FR')} cm) de la rangée posée.`] : []),
          '3. Sceller au mortier-colle, puis monter la rangée suivante.']),
     `Jeu prévu : ${JONC.jeu * 1000} mm par côté.`].join('\r\n');
   fichiers.push({nom: 'assemblage.txt', data: new TextEncoder().encode(txt)});
