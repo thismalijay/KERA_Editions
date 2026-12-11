@@ -930,7 +930,7 @@ function piecesRondes(o, plan) {
 
 /* ---------- Plan d'ensemble ---------- */
 function preparerFour(o) {
-  const g = S.retrait ? agrandissement(o.matiere) : 1, f = g / +S.echelle;
+  const g = S.retrait ? agrandissement(o.matiere) : 1, f = g;   // toujours à taille réelle : ce sont les pièces de l'ouvrage
   let rond = o.arrondi > 0.3, plan = null;
   if (!rond && !aDesAjours(o) && o.epaisseur >= 0.15) { const pr = planRond(o, f); if (pr.ok) { rond = true; plan = pr; } }
   plan ??= rond ? planRond(o, f) : planPlat(o, f);
@@ -1046,7 +1046,7 @@ function afficherFour(o, res) {
     res.sansPoche && 'Section trop fine pour un goujon : tranches à coller.',
     res.cles.some(c => c.ep > 0.15) && 'Pièce épaisse : les clés sont longues ; Kera peut les remplacer par des goujons.'].filter(Boolean);
   dlg.querySelector('.four-liste').innerHTML = `<p class="resume"><strong>${n > 1 ? `${n} pièces` : '1 pièce'}</strong>${nbCles ? ` · ${nbCles} ${res.rond ? 'goujons' : 'clés'}` : ''}<br>
-    Four : Ø ${cm(FOUR.d)} × ${cm(FOUR.h)} cm. Cotes crues${S.retrait ? `, retrait compris (+${pct(res.g - 1)})` : ''}.</p>
+    Taille réelle (1:1). Four : Ø ${cm(FOUR.d)} × ${cm(FOUR.h)} cm. Cotes crues${S.retrait ? `, retrait compris (+${pct(res.g - 1)})` : ''}.</p>
     ${avert.map(a => `<p class="ko">${a}</p>`).join('')}
     <table>${lignes}${acc}</table>
     ${n > 1 ? `<h3>Assemblage</h3><p>${res.rond ? 'Empiler les tranches de T1 (en bas) à T' + n + ', un goujon scellé dans chaque perçage central.'
@@ -1059,12 +1059,12 @@ function afficherFour(o, res) {
   requestAnimationFrame(() => { const v = dlg.querySelector('.four-vue'); r.setSize(v.clientWidth, v.clientHeight); cam.aspect = v.clientWidth / v.clientHeight; cam.updateProjectionMatrix(); });
 }
 function telechargerFour(o, res) {
-  const nom = o.nom.normalize('NFD').replace(/[^\w]+/g, '_'), fin = `${suffixe()}${S.retrait ? '_avec-retrait' : ''}`, fac = 1000 / +S.echelle;
+  const nom = o.nom.normalize('NFD').replace(/[^\w]+/g, '_'), fin = `reel${S.retrait ? '_avec-retrait' : ''}`, fac = 1000;
   const stl = (r, g) => new Uint8Array(sceneVersSTL([{V: r.V, T: r.T, g}], fac));
   if (res.pieces.length === 1 && !res.accessoires.length) { telecharger(stl(res.pieces[0].r, res.g), 'model/stl', `${nom}_${fin}.stl`); return; }
   const fichiers = res.pieces.map(p => ({nom: `${nom}_${p.nom}_${fin}.stl`, data: stl(p.r, res.g)}));
   for (const a of res.accessoires) fichiers.push({nom: `${nom}_${a.nom}_x${a.n}_${fin}.stl`, data: stl(a.r, res.g)});
-  const txt = [`Kera Editions — ${o.nom}`, `${MATIERES[o.matiere][0]} · échelle ${S.echelle === '1' ? '1:1' : '1:' + S.echelle}${S.retrait ? ` · retrait compensé (+${pct(res.g - 1)}), cotes crues` : ''}`,
+  const txt = [`Kera Editions — ${o.nom}`, `${MATIERES[o.matiere][0]} · taille réelle (1:1)${S.retrait ? ` · retrait compensé (+${pct(res.g - 1)}), cotes crues` : ''}`,
     `Four : Ø ${cm(FOUR.d)} cm × ${cm(FOUR.h)} cm de haut. Chaque pièce y tient debout, dans le sens de la pose.`, '',
     res.rond ? 'Tranches (T1 en bas) :' : 'Pièces (R = rangée depuis le bas, C = colonne depuis la gauche vue de face) :',
     ...res.pieces.map(p => `  ${p.nom.padEnd(8)} Ø ${cm(p.e.d)} cm · h ${cm(p.e.h)} cm${p.ok ? '' : '  (TROP GRANDE)'}`), '',
@@ -1410,7 +1410,7 @@ function etapeMotifs(z) {
   b3.appendChild(el('p', 'aide', texteRetrait(sel())));
   boutons(b3, [['STL de la pièce', () => exporter(S.objets, 'scene')],
     ['Pièces pour le four (aperçu) →', ouvrirFour, 'plein']]);
-  b3.appendChild(el('p', 'aide', `Le four de Kera reçoit des pièces de ${FOUR.d * 100} cm de diamètre et ${FOUR.h * 100} cm de haut au plus : le claustra est découpé automatiquement, avec des clés pour l'assembler.`));
+  b3.appendChild(el('p', 'aide', `Le four de Kera reçoit des pièces de ${FOUR.d * 100} cm de diamètre et ${FOUR.h * 100} cm de haut au plus : le claustra est découpé à taille réelle, quelle que soit l'échelle choisie, avec des clés pour l'assembler.`));
   const p = el('a', 'bouton plein large', 'Présenter ce projet à Kera →'); p.href = $('btPresenter').href; p.id = 'btPresenter2'; p.style.marginTop = '16px';
   p.onclick = sauverApercu; z.appendChild(p);
   z.appendChild(el('p', 'aide', 'Votre projet complet est joint à la demande : Kera vous recontacte pour en parler.'));
